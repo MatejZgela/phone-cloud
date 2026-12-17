@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.env.local
+*.local
+pings.db
+pings.db-shm
+pings.db-wal
+public/
+frontend/node_modules/
+frontend/dist/
+personal-info/
+
+.agents/
+AGENTS.md
+PROJECT_CONTEXT.md

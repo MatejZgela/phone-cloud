@@ -1,0 +1,211 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PingDeskCard } from "../components/PingDeskCard";
+import { useTelemetryStore } from "../stores/useTelemetryStore";
+
+describe("PingDeskCard", () => {
+  beforeEach(() => {
+    useTelemetryStore.getState().resetForTest();
+    useTelemetryStore.getState().applyTelemetry({
+      device: "Xiaomi Mi 9T (Snapdragon 730)",
+      uptimeSec: 1200,
+      loadAvg1m: 0.25,
+      memUsedPct: 52,
+      batteryPct: 80,
+      batteryTempC: 33.1,
+      batteryStatus: "CHARGING",
+      totalPings: 12,
+      cooldownRemainingSec: 0,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("never calls POST /api/ping-desk automatically on mount", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    render(<PingDeskCard />);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("handles 200 OK by showing confirmation, clearing inputs, and entering cooldown", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ ok: true, message: "Camera raised on Matej’s desk in Pula!" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<PingDeskCard />);
+
+    const senderInput = screen.getByLabelText(/your name or company/i);
+    const noteInput = screen.getByLabelText(/short note/i);
+    await user.type(senderInput, "Acme Hiring");
+    await user.type(noteInput, "Senior Frontend role");
+    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/camera raised on matej’s desk in pula!/i)).toBeInTheDocument();
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/ping-desk",
+      expect.objectContaining({
+        method: "POST",
+      }),
+    );
+    expect(senderInput).toHaveValue("");
+    expect(noteInput).toHaveValue("");
+    expect(screen.getByRole("button", { name: /motor cooling down/i })).toBeDisabled();
+  });
+
+  it("handles 429 global motor cooldown with retryAfterSec countdown", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ error: "Hardware motor cooling down", retryAfterSec: 42 }),
+        { status: 429, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<PingDeskCard />);
+    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /motor cooling down · 42s/i })).toBeDisabled();
+    });
+    expect(screen.getByText(/ready again in 42s/i)).toBeInTheDocument();
+  });
+
+  it("handles 429 per-IP rate limit without retryAfterSec cleanly and without NaN", async () => {
+    const user = userEvent.setup();
+    const ipMessage = "You already woke up the desk camera recently. Try again in 15 minutes.";
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: ipMessage }), {
+        status: 429,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(<PingDeskCard />);
+    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(ipMessage)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /desk camera limit reached/i })).toBeDisabled();
+    expect(document.body.textContent).not.toContain("NaN");
+  });
+
+  it("handles 500 hardware failure while preserving user inputs", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ error: "Hardware trigger failed", detail: "Command timed out" }),
+        { status: 500, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<PingDeskCard />);
+
+    const senderInput = screen.getByLabelText(/your name or company/i);
+    const noteInput = screen.getByLabelText(/short note/i);
+    await user.type(senderInput, "Jane");
+    await user.type(noteInput, "Keep my text");
+    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/hardware trigger failed: command timed out/i);
+    });
+    expect(senderInput).toHaveValue("Jane");
+    expect(noteInput).toHaveValue("Keep my text");
+    expect(screen.getByRole("button", { name: /raise desk camera/i })).toBeEnabled();
+  });
+
+  it("renders the live monospace actuation trace, server.js link, live Telegram quick-reply, and privacy callout", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (_url, init) => {
+      const parsedBody = JSON.parse(String(init?.body || "{}")) as { pingId?: string };
+      const pid = parsedBody.pingId || "fallbackid12";
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          pingId: pid,
+          telegramSent: true,
+          message: "Camera raised on Matej’s desk in Pula!",
+          trace: [
+            {
+              pingId: pid,
+              stage: "INTENT_SENT",
+              detail: "am start STILL_IMAGE_CAMERA_SECURE (front)",
+              status: "ok",
+              elapsedMs: 12,
+            },
+            {
+              pingId: pid,
+              stage: "MOTOR_UP",
+              detail: "Front camera active · holding 3500ms",
+              status: "ok",
+              elapsedMs: 240,
+            },
+            {
+              pingId: pid,
+              stage: "HOME_RETURN",
+              detail: "am start HOME · stepper motor retracting",
+              status: "ok",
+              elapsedMs: 3760,
+            },
+            {
+              pingId: pid,
+              stage: "TELEGRAM_OK",
+              detail: "Telegram Bot #1 alert dispatched",
+              status: "ok",
+              elapsedMs: 3910,
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    render(<PingDeskCard />);
+
+    expect(screen.getByText(/why no live camera feed\?/i)).toBeInTheDocument();
+    const sourceLinks = screen.getAllByRole("link", { name: /server\.js/i });
+    expect(sourceLinks.length).toBeGreaterThanOrEqual(1);
+    expect(sourceLinks[0]).toHaveAttribute(
+      "href",
+      "https://github.com/MatejZgela/phone-cloud/blob/main/server.js",
+    );
+
+    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("INTENT_SENT")).toBeInTheDocument();
+      expect(screen.getByText("MOTOR_UP")).toBeInTheDocument();
+      expect(screen.getByText("HOME_RETURN")).toBeInTheDocument();
+      expect(screen.getByText("TELEGRAM_OK")).toBeInTheDocument();
+    });
+
+    const activePingId = useTelemetryStore.getState().activePingId;
+    expect(activePingId).toBeTruthy();
+    useTelemetryStore.getState().applyPingAck({
+      pingId: activePingId!,
+      kind: "preset",
+      label: "Matej acknowledged from Pula",
+      reply: "Matej saw the camera pop up and waved back from Pula!",
+      ackedAt: "2026-12-17T10:30:00.000Z",
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/matej acknowledged from pula/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/matej saw the camera pop up and waved back from pula!/i),
+      ).toBeInTheDocument();
+    });
+  });
+});

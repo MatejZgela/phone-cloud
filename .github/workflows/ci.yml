@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend Checks & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  frontend:
+    name: Frontend Checks, Build & Bundle Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc -b --noEmit
+      - run: npm run lint
+      - run: npm test
+        env:
+          CI: true
+      - run: npm run build
+      - name: Enforce 200 KB gzipped initial JS budget
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const zlib = require("node:zlib");
+            const html = fs.readFileSync("dist/index.html", "utf8");
+            const files = new Set();
+            for (const m of html.matchAll(/<script\b[^>]*\bsrc=["'\'']([^"'\'']+\.m?js)["'\'']/gi)) {
+              files.add(m[1].split("?")[0].replace(/^\/+/, ""));
+            }
+            for (const m of html.matchAll(/<link\b[^>]*\brel=["'\'']modulepreload["'\''][^>]*\bhref=["'\'']([^"'\'']+\.m?js)["'\'']/gi)) {
+              files.add(m[1].split("?")[0].replace(/^\/+/, ""));
+            }
+            if (files.size === 0) throw new Error("No initial JS scripts found in dist/index.html");
+            let totalGzip = 0;
+            for (const rel of files) {
+              const buf = fs.readFileSync(path.join("dist", rel));
+              const gz = zlib.gzipSync(buf, { level: 9 }).length;
+              totalGzip += gz;
+              console.log(`${rel}: ${(gz / 1024).toFixed(2)} KB gzipped`);
+            }
+            const totalKB = totalGzip / 1024;
+            console.log(`Total initial JS: ${totalKB.toFixed(2)} KB gzipped`);
+            if (totalGzip > 200 * 1024) {
+              console.error(`Initial JS (${totalKB.toFixed(2)} KB) exceeds 200 KB gzipped budget!`);
+              process.exit(1);
+            }
+          '
