@@ -59,9 +59,9 @@ export function TelemetryBar() {
     <aside
       id="telemetry"
       aria-label="Live Xiaomi Mi 9T Hardware Telemetry"
-      className="sticky top-0 z-50 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm"
+      className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/95 backdrop-blur-sm transition-colors duration-300"
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2 text-xs sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 py-1.5 text-[11px] sm:px-6">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="relative flex h-2 w-2 shrink-0">
             {statusMeta.pulse ? (

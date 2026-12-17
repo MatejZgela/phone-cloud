@@ -260,7 +260,7 @@ export function PingDeskCard() {
         <button
           type="submit"
           disabled={isDisabled}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 font-mono text-xs font-medium text-white tabular-nums transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[var(--bg-inset)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-hairline)] cursor-pointer"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 font-mono text-xs font-medium text-white tabular-nums transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[var(--bg-inset)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-hairline)] cursor-pointer"
         >
           <CameraIcon className="h-3.5 w-3.5 shrink-0" />
           <span>{buttonLabel}</span>

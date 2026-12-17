@@ -6,6 +6,12 @@ import type {
   TelemetryPayload,
 } from "../types/api";
 
+export interface TelemetryLogEntry {
+  readonly id: number;
+  readonly tag: string;
+  readonly detail: string;
+}
+
 interface TelemetryState {
   status: TelemetryConnectionStatus;
   data: TelemetryPayload | null;
@@ -16,6 +22,8 @@ interface TelemetryState {
   activePingId: string | null;
   pingTrace: PingTraceEvent[];
   pingAck: PingAckEvent | null;
+  loadHistory: number[];
+  eventLog: TelemetryLogEntry[];
   setStatus: (status: TelemetryConnectionStatus) => void;
   setReconnectAttempt: (attempt: number) => void;
   applyTelemetry: (payload: TelemetryPayload) => void;
@@ -29,6 +37,10 @@ interface TelemetryState {
   resetForTest: () => void;
 }
 
+const MAX_LOAD_HISTORY = 24;
+const MAX_EVENT_LOG = 5;
+let nextLogId = 1;
+
 function mergeTraceEvent(list: PingTraceEvent[], event: PingTraceEvent): PingTraceEvent[] {
   const index = list.findIndex((item) => item.stage === event.stage);
   if (index >= 0) {
@@ -37,6 +49,15 @@ function mergeTraceEvent(list: PingTraceEvent[], event: PingTraceEvent): PingTra
     return next;
   }
   return [...list, event];
+}
+
+function appendLog(
+  list: TelemetryLogEntry[],
+  tag: string,
+  detail: string,
+): TelemetryLogEntry[] {
+  const entry: TelemetryLogEntry = { id: nextLogId++, tag, detail };
+  return [entry, ...list].slice(0, MAX_EVENT_LOG);
 }
 
 export const useTelemetryStore = create<TelemetryState>((set) => ({
@@ -49,18 +70,30 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
   activePingId: null,
   pingTrace: [],
   pingAck: null,
+  loadHistory: [],
+  eventLog: [],
 
   setStatus: (status) => set({ status }),
 
   setReconnectAttempt: (reconnectAttempt) => set({ reconnectAttempt }),
 
   applyTelemetry: (payload) =>
-    set({
-      data: payload,
-      status: "live",
-      reconnectAttempt: 0,
-      lastUpdatedAt: Date.now(),
-      cooldownDisplaySec: Math.max(0, Math.ceil(payload.cooldownRemainingSec)),
+    set((state) => {
+      const nextHistory = [...state.loadHistory, payload.loadAvg1m].slice(-MAX_LOAD_HISTORY);
+      const nextLog = appendLog(
+        state.eventLog,
+        "SSE TICK",
+        `load ${payload.loadAvg1m.toFixed(2)} · ram ${payload.memUsedPct}% · bat ${payload.batteryPct ?? "N/A"}%`,
+      );
+      return {
+        data: payload,
+        status: "live",
+        reconnectAttempt: 0,
+        lastUpdatedAt: Date.now(),
+        cooldownDisplaySec: Math.max(0, Math.ceil(payload.cooldownRemainingSec)),
+        loadHistory: nextHistory,
+        eventLog: nextLog,
+      };
     }),
 
   setCooldownDisplaySec: (seconds) =>
@@ -76,16 +109,20 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
   setIpRateLimitMessage: (ipRateLimitMessage) => set({ ipRateLimitMessage }),
 
   beginPingTrace: (pingId) =>
-    set({
+    set((state) => ({
       activePingId: pingId,
       pingTrace: [],
       pingAck: null,
-    }),
+      eventLog: appendLog(state.eventLog, "ACTUATOR", "Dispatching /api/ping-desk"),
+    })),
 
   appendPingTrace: (event) =>
     set((state) => {
       if (event.pingId !== state.activePingId) return state;
-      return { pingTrace: mergeTraceEvent(state.pingTrace, event) };
+      return {
+        pingTrace: mergeTraceEvent(state.pingTrace, event),
+        eventLog: appendLog(state.eventLog, event.stage, event.detail),
+      };
     }),
 
   reconcilePingTrace: (pingId, events) =>
@@ -101,7 +138,14 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
     }),
 
   applyPingAck: (event) =>
-    set((state) => (event.pingId === state.activePingId ? { pingAck: event } : state)),
+    set((state) =>
+      event.pingId === state.activePingId
+        ? {
+            pingAck: event,
+            eventLog: appendLog(state.eventLog, "TELEGRAM ACK", event.reply),
+          }
+        : state,
+    ),
 
   resetForTest: () =>
     set({
@@ -114,5 +158,7 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
       activePingId: null,
       pingTrace: [],
       pingAck: null,
+      loadHistory: [],
+      eventLog: [],
     }),
 }));
