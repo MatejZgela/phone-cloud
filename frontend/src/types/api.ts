@@ -8,6 +8,13 @@ export type TelemetryConnectionStatus =
   | "reconnecting"
   | "offline";
 
+export type CameraPhase =
+  | "idle"
+  | "intent_sent"
+  | "motor_up"
+  | "home_return"
+  | "error";
+
 export interface TelemetryPayload {
   device: string;
   uptimeSec: number;
@@ -18,6 +25,8 @@ export interface TelemetryPayload {
   batteryStatus: string;
   totalPings: number;
   cooldownRemainingSec: number;
+  cameraBusy?: boolean;
+  cameraPhase?: CameraPhase;
 }
 
 export interface PingDeskRequest {
@@ -82,6 +91,25 @@ function isNullableFiniteNumber(value: unknown): value is number | null {
   return value === null || isFiniteNumber(value);
 }
 
+const CAMERA_PHASES = new Set<string>([
+  "idle",
+  "intent_sent",
+  "motor_up",
+  "home_return",
+  "error",
+]);
+
+function isOptionalBoolean(value: unknown): value is boolean | undefined {
+  return value === undefined || typeof value === "boolean";
+}
+
+function isOptionalCameraPhase(value: unknown): value is CameraPhase | undefined {
+  return (
+    value === undefined ||
+    (typeof value === "string" && CAMERA_PHASES.has(value))
+  );
+}
+
 export function isTelemetryPayload(value: unknown): value is TelemetryPayload {
   if (!isRecord(value)) return false;
 
@@ -94,7 +122,9 @@ export function isTelemetryPayload(value: unknown): value is TelemetryPayload {
     isNullableFiniteNumber(value.batteryTempC) &&
     typeof value.batteryStatus === "string" &&
     isFiniteNumber(value.totalPings) &&
-    isFiniteNumber(value.cooldownRemainingSec)
+    isFiniteNumber(value.cooldownRemainingSec) &&
+    isOptionalBoolean(value.cameraBusy) &&
+    isOptionalCameraPhase(value.cameraPhase)
   );
 }
 

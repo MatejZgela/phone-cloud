@@ -12,21 +12,20 @@ export function ConsentBanner() {
     <div
       role="region"
       aria-label="Privacy and analytics preferences"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-[var(--border-hairline)] bg-[var(--bg-card)]/95 backdrop-blur-sm"
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)]/95 shadow-2xl backdrop-blur-md"
     >
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="space-y-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <p className="font-medium text-[var(--text-primary)]">
+      <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-0.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+          <p className="font-semibold text-[var(--text-primary)]">
             Privacy &amp; Self-Hosted Analytics
           </p>
           <p className="text-[var(--text-muted)]">
-            Anonymous page counts run without cookies or raw IP storage. Optional analytics
-            cookies, interaction metrics, and Sentry Session Replay are strictly opt-in (90-day
-            retention on the Mi 9T).{" "}
+            Anonymous page counts run without cookies or raw IP storage. Optional cookies,
+            interaction metrics, and Sentry Session Replay are strictly opt-in (90d Mi 9T TTL).{" "}
             <button
               type="button"
               onClick={openPrivacyModal}
-              className="underline underline-offset-2 text-[var(--text-primary)] hover:text-emerald-500 cursor-pointer"
+              className="cursor-pointer text-[var(--text-primary)] underline underline-offset-2 hover:text-emerald-400"
             >
               Privacy Policy
             </button>
@@ -37,14 +36,14 @@ export function ConsentBanner() {
           <button
             type="button"
             onClick={() => void declineConsent()}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-muted)] cursor-pointer"
+            className="min-h-[38px] cursor-pointer rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-white/30"
           >
             Decline
           </button>
           <button
             type="button"
             onClick={() => void acceptConsent()}
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-emerald-500 cursor-pointer"
+            className="min-h-[38px] cursor-pointer rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-emerald-500"
           >
             Accept
           </button>

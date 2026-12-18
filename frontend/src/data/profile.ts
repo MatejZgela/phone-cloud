@@ -1,6 +1,21 @@
+export const SITE_URL = "https://matejzgela.from.hr";
+
 export const PHONE_CLOUD_REPO_URL = "https://github.com/MatejZgela/phone-cloud";
 export const PHONE_CLOUD_ACTUATOR_URL =
-  "https://github.com/MatejZgela/phone-cloud/blob/main/server.js";
+  "https://github.com/MatejZgela/phone-cloud/blob/master/server.js";
+export const PHONE_CLOUD_INSTRUMENT_URL =
+  "https://github.com/MatejZgela/phone-cloud/blob/master/instrument.js";
+
+export interface FocusGroup {
+  readonly label: string;
+  readonly items: readonly string[];
+}
+
+export interface AboutProfileData {
+  readonly introParagraphs: readonly string[];
+  readonly languages: string;
+  readonly focusGroups: readonly FocusGroup[];
+}
 
 export interface ProfileLink {
   readonly id: "github" | "linkedin" | "email";
@@ -50,6 +65,8 @@ export interface ArchitectureNode {
   readonly title: string;
   readonly subtitle: string;
   readonly detail: string;
+  readonly sourceFile: string;
+  readonly sourceUrl: string;
 }
 
 export interface ArchitectureTradeoff {
@@ -61,33 +78,23 @@ export interface ArchitectureTradeoff {
   readonly decision: string;
 }
 
-export interface EngineeringProofItem {
+export interface HardwareHardeningItem {
   readonly id: string;
-  readonly index: string;
-  readonly eyebrow: string;
-  readonly title: string;
-  readonly metric: string;
-  readonly summary: string;
-}
-
-export interface ScrollChapterMeta {
-  readonly id: string;
-  readonly code: string;
   readonly label: string;
-  readonly eyebrow: string;
-  readonly heading: string;
-  readonly description: string;
+  readonly value: string;
+  readonly tone: "emerald" | "amber" | "neutral";
 }
 
 export const PROFILE: ProfileData = {
   name: "Matej Žgela",
   role: "Senior Frontend & Full-Stack Software Engineer",
   location: "Pula, Croatia",
-  availabilityLabel: "Pula, HR · Global Remote & Relocation Open (EU / UK / US)",
+  availabilityLabel:
+    "Pula, HR (CET) · EU, UK, US & Global Remote · Croatia Hybrid/Remote · Direct / EoR / B2B",
   summary:
     "Software engineer combining 4 years of enterprise micro-frontend architecture, UI library migrations, and mentoring at Cognism with offline-first mobile systems, applied cryptography, and full-stack product delivery.",
   secondarySummary:
-    "This portfolio runs on a 2019 Xiaomi Mi 9T on my desk in Pula—streaming live hardware telemetry over SSE and letting visitors actuate its physical pop-up camera.",
+    "A self-hosted virtual hardware portfolio running directly on an unrooted 2019 Xiaomi Mi 9T (Snapdragon 730, Android 17 custom Pixel ROM).",
   cvPath: "/MatejZgela_CV.pdf",
   cvDownloadName: "MatejZgela_CV.pdf",
   links: [
@@ -118,6 +125,63 @@ export const PROFILE: ProfileData = {
     { label: "In2 Group (2021–2022)", value: "QA Automation & CI/CD" },
     { label: "Education & Teaching", value: "MSc CS · Algebra Lecturer" },
     { label: "Production Host", value: "Xiaomi Mi 9T · Node 22" },
+  ],
+};
+
+export const ABOUT_PROFILE: AboutProfileData = {
+  introParagraphs: [
+    "Frontend and full-stack engineer with 4 years at Cognism designing enterprise micro-frontends, leading two UI library migrations (ng-zorro to Kendo UI, then PrimeNG), modernizing ~70% of legacy NgModules to standalone components with Angular Signals, and mentoring 4–5 engineers across 150+ PRs/year.",
+    "Outside enterprise SaaS, I build offline-first React Native / expo-sqlite mobile apps, zero-knowledge WebCrypto document pipelines, and bare-metal Node.js systems—backed by an MSc in Computer Science (Juraj Dobrila University, Pula), QA/CI-CD roots at In2 Group, and guest lecturing in Frontend Development at Algebra University.",
+  ],
+  languages: "Croatian (Native) · English (C2)",
+  focusGroups: [
+    {
+      label: "Frontend & UI",
+      items: [
+        "Angular",
+        "React 19",
+        "TypeScript",
+        "RxJS",
+        "Angular Signals",
+        "Tailwind CSS",
+        "Micro-Frontends",
+        "WCAG 2.2",
+      ],
+    },
+    {
+      label: "Full-Stack & Data",
+      items: [
+        "Node.js",
+        "Express",
+        "Python / FastAPI",
+        "PostgreSQL / PostGIS",
+        "SQLite (WAL)",
+        "REST & SSE",
+      ],
+    },
+    {
+      label: "Mobile & Offline",
+      items: [
+        "React Native",
+        "Expo",
+        "expo-sqlite",
+        "Web Workers",
+        "WebCrypto",
+        "Geofencing",
+      ],
+    },
+    {
+      label: "Quality & Ops",
+      items: [
+        "Vitest",
+        "Jest",
+        "Playwright",
+        "Sentry",
+        "CI/CD",
+        "Docker",
+        "Cloudflare Tunnel",
+      ],
+    },
   ],
 };
 
@@ -198,36 +262,44 @@ export const EXPERIENCE: readonly ExperienceItem[] = [
 
 export const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
   {
-    id: "browser",
-    step: "01",
-    title: "Visitor Browser",
-    subtitle: "React 19 · Zustand · Sentry",
-    detail:
-      "Single-origin bundle under 200 KB gzipped. Shares one singleton EventSource with exponential backoff and consent-gated Session Replay.",
-  },
-  {
     id: "tunnel",
-    step: "02",
+    step: "01",
     title: "Cloudflare Tunnel",
-    subtitle: "Zero-open-port TLS ingress",
+    subtitle: "Zero-open-port TLS ingress · mi9t-pula",
     detail:
-      "Terminates HTTPS on residential fiber via mi9t-pula without router port-forwarding, adding visitor geolocation headers.",
+      "Terminates HTTPS on residential fiber via cloudflared (--protocol http2) without router port-forwarding, forwarding unbuffered SSE frames and Cloudflare geolocation headers to localhost.",
+    sourceFile: "server.js",
+    sourceUrl: PHONE_CLOUD_ACTUATOR_URL,
   },
   {
-    id: "mi9t",
-    step: "03",
-    title: "Xiaomi Mi 9T (127.0.0.1:3000)",
-    subtitle: "Android 17 · Termux · runit · Node 22",
+    id: "termux",
+    step: "02",
+    title: "Termux (runit)",
+    subtitle: "Android 17 (Custom Pixel ROM) · portfolio-api + cf-tunnel",
     detail:
-      "Supervised by termux-services (runit), serves ./public, logs daily-salted analytics, and streams SSE telemetry every 2.5s.",
+      "Runs on an unlocked-bootloader, unrooted Android 17 custom Pixel ROM supervised by native termux-services (runit) because PM2 crash-loops on Android 17 /proc/uptime restrictions. Bootstraps Node with --import ./instrument.js before ESM static imports hoist.",
+    sourceFile: "instrument.js",
+    sourceUrl: PHONE_CLOUD_INSTRUMENT_URL,
+  },
+  {
+    id: "node",
+    step: "03",
+    title: "Node 22 / node:sqlite",
+    subtitle: "127.0.0.1:3000 · WAL · 90d TTL",
+    detail:
+      "Express binds strictly to loopback, serves ./public (<200 KB gz JS), logs daily-salted SHA-256 Tier-1 visits into WAL-mode pings.db with 90-day auto-pruning, and streams SSE telemetry every 2.5s.",
+    sourceFile: "server.js",
+    sourceUrl: PHONE_CLOUD_ACTUATOR_URL,
   },
   {
     id: "hardware",
     step: "04",
-    title: "Actuator, SQLite & Dual Bots",
-    subtitle: "am start · node:sqlite · Telegram",
+    title: "Android 17 Intent / Camera Motor",
+    subtitle: "execFile('am') · 3500ms · HOME",
     detail:
-      "Fires secure front-camera intent via execFile (3.5s -> HOME), stores 90-day-pruned rows in pings.db, and dispatches Bot #1 pings & Bot #2 digests.",
+      "Actuates the front pop-up camera via argument-safe execFile('am', ...) with zero shell interpolation, holds 3500ms, returns HOME, and dispatches Telegram Bot #1 alerts with live quick-replies.",
+    sourceFile: "server.js",
+    sourceUrl: PHONE_CLOUD_ACTUATOR_URL,
   },
 ];
 
@@ -236,7 +308,7 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
     id: "battery-cap",
     title: "80% Charge Cap & runit Supervision",
     shortLabel: "01 Battery & runit",
-    relatedNodeId: "mi9t",
+    relatedNodeId: "termux",
     constraint:
       "Continuous USB power accelerates Li-ion swelling, and PM2 crash-loops on Android 17 due to /proc/uptime restrictions.",
     decision:
@@ -266,7 +338,7 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
     id: "single-origin",
     title: "Pure-JS ARM64 Stack & Lean Bandwidth",
     shortLabel: "04 Pure-JS & <200KB",
-    relatedNodeId: "browser",
+    relatedNodeId: "node",
     constraint:
       "Residential home upload bandwidth is constrained, and Termux ARM64 lacks reliable native C++ addon builds during deploys.",
     decision:
@@ -282,91 +354,53 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
     decision:
       "Keep the lens covered and mic blocked system-wide by design; instead expose a real-time SSE actuation trace, open server.js source for inspection, and optional live Telegram quick-replies when at the desk.",
   },
-];
-
-export const ENGINEERING_PROOF: readonly EngineeringProofItem[] = [
   {
-    id: "cognism-arch",
-    index: "01",
-    eyebrow: "COGNISM · 2022–2026",
-    title: "Micro-Frontend Architecture & UI Systems",
-    metric: "4 yrs · 150+ PRs/yr",
-    summary:
-      "Led 10+ Prospector App features (-25% render overhead), drove two UI migrations (ng-zorro -> Kendo UI -> PrimeNG, 25+ shared components), migrated ~70% of NgModules to standalone Signals, and mentored 4-5 engineers.",
-  },
-  {
-    id: "production-rigor",
-    index: "02",
-    eyebrow: "PRODUCTION RIGOR",
-    title: "Observability, GDPR & Lean Budgets",
-    metric: "< 200 KB gz · 90d TTL",
-    summary:
-      "Full-stack Sentry tracing, two-tier GDPR analytics without raw IPs, strict residential upload budgets, and CI/CD quality engineering roots from In2 Group healthcare systems.",
-  },
-  {
-    id: "cs-teaching",
-    index: "03",
-    eyebrow: "FOUNDATIONS & TEACHING",
-    title: "MSc CS & Algebra University Lecturer",
-    metric: "MSc CS · Pula, HR",
-    summary:
-      "Graduate Computer Science foundations paired with invited Frontend Development lecturing at Algebra University—applied cryptography, offline-first mobile, and spatial indexing.",
+    id: "single-node-failover",
+    title: "Intentional Single-Node Availability & Failover Boundary",
+    shortLabel: "06 Single-Node & Offline",
+    relatedNodeId: "tunnel",
+    constraint:
+      "A single desk-hosted phone over residential fiber has no multi-region HA cluster—power loss, ISP outages, or thermal reboots take the live node offline.",
+    decision:
+      "Embrace single-node honesty rather than faking cloud HA: Cloudflare surfaces an origin error if home fiber drops, runit auto-restarts crashed processes locally, and GitHub, LinkedIn, and CV mirrors remain independently reachable.",
   },
 ];
 
-export const SCROLL_CHAPTERS: readonly ScrollChapterMeta[] = [
+export const HARDWARE_HARDENING: readonly HardwareHardeningItem[] = [
   {
-    id: "top",
-    code: "01",
-    label: "Overview",
-    eyebrow: "01 // BARE-METAL PHONE CLOUD",
-    heading: "HOSTED ON THE HARDWARE.",
-    description:
-      "Serving live SSE telemetry, hardware actuation trace, and production-grade observability from an unrooted 2019 Xiaomi Mi 9T phone in Pula, Croatia. Zero cloud, zero fluff, true bare-metal resilience.",
+    id: "charge-cap",
+    label: "Li-ion Longevity",
+    value: "80% Charge Cap",
+    tone: "emerald",
   },
   {
-    id: "telemetry-story",
-    code: "02",
-    label: "Telemetry",
-    eyebrow: "02 // LIVE SSE TELEMETRY",
-    heading: "REAL HARDWARE. LIVE SIGNAL.",
-    description:
-      "One singleton EventSource streams live battery thermals, RAM, load average, and desk pings every 2.5s over residential fiber via Cloudflare Zero Trust (mi9t-pula)—with exponential backoff and an 80% Li-ion charge cap.",
+    id: "mic-block",
+    label: "System Microphone",
+    value: "Blocked OS-Wide",
+    tone: "emerald",
   },
   {
-    id: "architecture",
-    code: "03",
-    label: "Architecture",
-    eyebrow: "03 // ZERO-PORT TOPOLOGY",
-    heading: "ARCHITECTURE OF THIS PHONE.",
-    description:
-      "Zero cloud VMs and zero open router ports. Every HTTP request, SSE frame, and pop-up camera intent terminates on a 2019 Xiaomi Mi 9T running Termux, runit, and Node 22.",
+    id: "lens-cover",
+    label: "Front Optical Lens",
+    value: "Physically Covered",
+    tone: "amber",
   },
   {
-    id: "ping",
-    code: "04",
-    label: "Actuator",
-    eyebrow: "04 // PHYSICAL ACTUATOR · PULA, HR",
-    heading: "PING THE DESK.",
-    description:
-      "Trigger the motorized front pop-up camera on the Mi 9T sitting on my desk in Pula. Lens physically covered, mic blocked system-wide, every step traced live over SSE.",
+    id: "ssh-deploy",
+    label: "SSH Operations",
+    value: "Ed25519 · Port 8022",
+    tone: "neutral",
   },
   {
-    id: "projects",
-    code: "05",
-    label: "Case Studies",
-    eyebrow: "05 // PRODUCTION CASE STUDIES",
-    heading: "PRODUCTION SYSTEMS.",
-    description:
-      "Scroll through flagship systems framed by Problem -> Architecture -> Key Tradeoffs across bare-metal hardware, zero-knowledge cryptography, geospatial mobile, IoT, and pure-TS engines.",
+    id: "pure-js",
+    label: "Termux ARM64 Deps",
+    value: "Pure-JS + node:sqlite",
+    tone: "neutral",
   },
   {
-    id: "experience",
-    code: "06",
-    label: "Experience",
-    eyebrow: "06 // CAREER EVIDENCE & CREDENTIALS",
-    heading: "CAREER EVIDENCE.",
-    description:
-      "Four years leading enterprise micro-frontend architecture at Cognism, healthcare CI/CD automation at In2 Group, Algebra University lecturing, and MSc Computer Science.",
+    id: "js-budget",
+    label: "Initial JS Gate",
+    value: "< 200 KB Gzipped",
+    tone: "emerald",
   },
 ];

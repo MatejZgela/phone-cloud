@@ -167,6 +167,22 @@ describe("telemetryStream", () => {
       elapsedMs: 120,
     });
     expect(useTelemetryStore.getState().pingTrace).toHaveLength(0);
+    expect(useTelemetryStore.getState().hardwareCameraPhase).toBe("motor_up");
+
+    instance?.emitMessage({
+      device: "Xiaomi Mi 9T (Snapdragon 730)",
+      uptimeSec: 510,
+      loadAvg1m: 0.31,
+      memUsedPct: 61,
+      batteryPct: 80,
+      batteryTempC: 32.5,
+      batteryStatus: "CHARGING",
+      totalPings: 3,
+      cooldownRemainingSec: 55,
+      cameraBusy: false,
+      cameraPhase: "idle",
+    });
+    expect(useTelemetryStore.getState().hardwareCameraPhase).toBe("idle");
 
     instance?.emitNamedEvent("ping_trace", {
       pingId: "ping-active-1",

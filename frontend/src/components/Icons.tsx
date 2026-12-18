@@ -48,27 +48,26 @@ export function CameraIcon(props: IconProps) {
   );
 }
 
-export function SunIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
-      <circle cx="8" cy="8" r="2.75" />
-      <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35 3.6 12.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function MoonIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
-      <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export function ArrowUpRightIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
       <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ArrowLeftIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <path d="M12.5 8h-9m0 0 3.5-3.5M3.5 8 7 11.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -87,6 +86,70 @@ export function AlertTriangleIcon(props: IconProps) {
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
       <path d="M7.15 2.75a1 1 0 0 1 1.7 0l5.1 8.85a1 1 0 0 1-.85 1.5H2.9a1 1 0 0 1-.85-1.5l5.1-8.85Z" strokeLinejoin="round" />
       <path d="M8 6.2v3.1M8 11.35h.01" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function PulseIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <path d="M1.5 8.5h2.75l1.6-4.5 2.6 8 1.9-5 1.4 1.5h2.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ArchitectureIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <rect x="2" y="2.5" width="4.5" height="3.5" rx="0.8" />
+      <rect x="9.5" y="2.5" width="4.5" height="3.5" rx="0.8" />
+      <rect x="5.75" y="10" width="4.5" height="3.5" rx="0.8" />
+      <path d="M6.5 4.25h3M4.25 6v2h7.5V6M8 8v2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function FolderStackIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.2 1.5H13a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-8Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function BriefcaseIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <rect x="2" y="5" width="12" height="8" rx="1.2" />
+      <path d="M5.75 5V3.5A1 1 0 0 1 6.75 2.5h2.5a1 1 0 0 1 1 1V5M2 8.25h12" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function ShieldLockIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <path d="M8 2 3 4v3.8c0 3.1 2.15 5.45 5 6.2 2.85-.75 5-3.1 5-6.2V4L8 2Z" strokeLinejoin="round" />
+      <circle cx="8" cy="7.5" r="1.25" />
+      <path d="M8 8.75v1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function WifiIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <path d="M2.2 6.2a8.2 8.2 0 0 1 11.6 0M4.5 8.8a4.9 4.9 0 0 1 7 0M6.8 11.4a1.7 1.7 0 0 1 2.4 0" strokeLinecap="round" />
+      <circle cx="8" cy="13.2" r="0.7" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function TerminalIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" {...props}>
+      <rect x="2" y="3" width="12" height="10" rx="1.4" />
+      <path d="m4.75 6.25 2 1.75-2 1.75M8.25 9.75h3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

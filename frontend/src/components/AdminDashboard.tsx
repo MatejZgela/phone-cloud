@@ -137,7 +137,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4 py-10 sm:px-6">
+    <div className="h-full overflow-y-auto bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div>

@@ -45,7 +45,7 @@ describe("PingDeskCard", () => {
     const noteInput = screen.getByLabelText(/short note/i);
     await user.type(senderInput, "Acme Hiring");
     await user.type(noteInput, "Senior Frontend role");
-    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/camera raised on matej’s desk in pula!/i)).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("PingDeskCard", () => {
     );
 
     render(<PingDeskCard />);
-    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /motor cooling down · 42s/i })).toBeDisabled();
@@ -92,7 +92,7 @@ describe("PingDeskCard", () => {
     );
 
     render(<PingDeskCard />);
-    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
 
     await waitFor(() => {
       expect(screen.getByText(ipMessage)).toBeInTheDocument();
@@ -116,14 +116,14 @@ describe("PingDeskCard", () => {
     const noteInput = screen.getByLabelText(/short note/i);
     await user.type(senderInput, "Jane");
     await user.type(noteInput, "Keep my text");
-    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/hardware trigger failed: command timed out/i);
     });
     expect(senderInput).toHaveValue("Jane");
     expect(noteInput).toHaveValue("Keep my text");
-    expect(screen.getByRole("button", { name: /raise desk camera/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /ping matej's desk/i })).toBeEnabled();
   });
 
   it("renders the live monospace actuation trace, server.js link, live Telegram quick-reply, and privacy callout", async () => {
@@ -179,10 +179,10 @@ describe("PingDeskCard", () => {
     expect(sourceLinks.length).toBeGreaterThanOrEqual(1);
     expect(sourceLinks[0]).toHaveAttribute(
       "href",
-      "https://github.com/MatejZgela/phone-cloud/blob/main/server.js",
+      "https://github.com/MatejZgela/phone-cloud/blob/master/server.js",
     );
 
-    await user.click(screen.getByRole("button", { name: /raise desk camera/i }));
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
 
     await waitFor(() => {
       expect(screen.getByText("INTENT_SENT")).toBeInTheDocument();

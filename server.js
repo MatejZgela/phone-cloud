@@ -317,6 +317,11 @@ export function createApp(options = {}) {
 
   let lastTriggerAt = 0;
   let cameraBusy = false;
+  let cameraPhase = "idle";
+  let latestTelemetry = null;
+  let latestTelemetryAt = 0;
+  let telemetryPollInFlight = null;
+  let telemetryTimer = null;
   const sseClients = new Set();
   const telegramMessageToPingId = new Map();
   const PRESET_ACK_REPLIES = {
@@ -764,6 +769,7 @@ export function createApp(options = {}) {
 
   app.get(["/admin", "/admin/"], (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
     res.sendFile(path.join(publicDir, "index.html"), (err) => {
       if (err) next(err);
     });
@@ -771,41 +777,121 @@ export function createApp(options = {}) {
 
   app.use(express.static(publicDir));
 
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    next();
+  });
+
+  function buildTelemetrySnapshot(battery) {
+    const totalPings = db
+      .prepare("SELECT COUNT(*) AS count FROM pings")
+      .get().count;
+    return {
+      device: "Xiaomi Mi 9T (Snapdragon 730)",
+      uptimeSec: Math.floor(os.uptime()),
+      loadAvg1m: Number(os.loadavg()[0].toFixed(2)),
+      memUsedPct: Math.round(
+        ((os.totalmem() - os.freemem()) / os.totalmem()) * 100,
+      ),
+      batteryPct: battery.percentage,
+      batteryTempC: battery.temperature,
+      batteryStatus: battery.status,
+      totalPings,
+      cooldownRemainingSec: Math.max(
+        0,
+        Math.ceil((lastTriggerAt + cooldownMs - Date.now()) / 1000),
+      ),
+      cameraBusy,
+      cameraPhase,
+    };
+  }
+
+  function writeTelemetryFrame(payload) {
+    const frame = `data: ${JSON.stringify(payload)}\n\n`;
+    for (const client of sseClients) {
+      try {
+        client.write(frame);
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  }
+
+  function pollAndBroadcastTelemetry({ forceBattery = true } = {}) {
+    if (!forceBattery && latestTelemetry) {
+      const snapshot = buildTelemetrySnapshot({
+        percentage: latestTelemetry.batteryPct,
+        temperature: latestTelemetry.batteryTempC,
+        status: latestTelemetry.batteryStatus,
+      });
+      latestTelemetry = snapshot;
+      latestTelemetryAt = Date.now();
+      if (sseClients.size > 0) {
+        writeTelemetryFrame(snapshot);
+      }
+      return Promise.resolve(snapshot);
+    }
+
+    if (telemetryPollInFlight) {
+      return telemetryPollInFlight;
+    }
+
+    telemetryPollInFlight = (async () => {
+      try {
+        const battery = await getBatteryStatus();
+        const snapshot = buildTelemetrySnapshot(battery);
+        latestTelemetry = snapshot;
+        latestTelemetryAt = Date.now();
+        if (sseClients.size > 0) {
+          writeTelemetryFrame(snapshot);
+        }
+        return snapshot;
+      } finally {
+        telemetryPollInFlight = null;
+      }
+    })();
+
+    return telemetryPollInFlight;
+  }
+
+  function startTelemetryPoller() {
+    if (telemetryTimer !== null || sseClients.size === 0) return;
+    telemetryTimer = setInterval(() => {
+      void pollAndBroadcastTelemetry({ forceBattery: true });
+    }, 2500);
+    telemetryTimer.unref?.();
+  }
+
+  function stopTelemetryPoller() {
+    if (telemetryTimer !== null) {
+      clearInterval(telemetryTimer);
+      telemetryTimer = null;
+    }
+  }
+
   app.get("/api/telemetry", (req, res) => {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
     sseClients.add(res);
+    startTelemetryPoller();
 
-    const sendStats = async () => {
-      const battery = await getBatteryStatus();
-      const totalPings = db
-        .prepare("SELECT COUNT(*) AS count FROM pings")
-        .get().count;
-      const payload = {
-        device: "Xiaomi Mi 9T (Snapdragon 730)",
-        uptimeSec: Math.floor(os.uptime()),
-        loadAvg1m: Number(os.loadavg()[0].toFixed(2)),
-        memUsedPct: Math.round(
-          ((os.totalmem() - os.freemem()) / os.totalmem()) * 100,
-        ),
-        batteryPct: battery.percentage,
-        batteryTempC: battery.temperature,
-        batteryStatus: battery.status,
-        totalPings,
-        cooldownRemainingSec: Math.max(
-          0,
-          Math.ceil((lastTriggerAt + cooldownMs - Date.now()) / 1000),
-        ),
-      };
-      res.write(`data: ${JSON.stringify(payload)}\n\n`);
-    };
+    if (latestTelemetry && Date.now() - latestTelemetryAt < 2500) {
+      const immediate = buildTelemetrySnapshot({
+        percentage: latestTelemetry.batteryPct,
+        temperature: latestTelemetry.batteryTempC,
+        status: latestTelemetry.batteryStatus,
+      });
+      res.write(`data: ${JSON.stringify(immediate)}\n\n`);
+    } else {
+      void pollAndBroadcastTelemetry({ forceBattery: true });
+    }
 
-    sendStats();
-    const timer = setInterval(sendStats, 2500);
     req.on("close", () => {
-      clearInterval(timer);
       sseClients.delete(res);
+      if (sseClients.size === 0) {
+        stopTelemetryPoller();
+      }
     });
   });
 
@@ -836,6 +922,7 @@ export function createApp(options = {}) {
       }
 
       cameraBusy = true;
+      cameraPhase = "intent_sent";
       lastTriggerAt = now;
       const sender =
         sanitizeText(req.body?.sender, 40) || "Anonymous Recruiter";
@@ -850,6 +937,11 @@ export function createApp(options = {}) {
       const startedAt = Date.now();
       const seenStages = new Set();
       const emitTrace = (stage, detail, status = "ok") => {
+        if (stage === "INTENT_SENT") cameraPhase = "intent_sent";
+        else if (stage === "MOTOR_UP") cameraPhase = "motor_up";
+        else if (stage === "HOME_RETURN") cameraPhase = "home_return";
+        else if (stage === "ERROR") cameraPhase = "idle";
+
         const entry = {
           pingId,
           stage,
@@ -864,6 +956,9 @@ export function createApp(options = {}) {
 
       try {
         emitTrace("INTENT_SENT", "am start STILL_IMAGE_CAMERA_SECURE (front)");
+        if (sseClients.size > 0) {
+          void pollAndBroadcastTelemetry({ forceBattery: false });
+        }
         await triggerCamera((stage, detail) => emitTrace(stage, detail));
         if (!seenStages.has("MOTOR_UP")) {
           emitTrace("MOTOR_UP", "Front camera active · holding 3500ms");
@@ -932,6 +1027,10 @@ export function createApp(options = {}) {
           .json({ error: "Hardware trigger failed", detail: err.message });
       } finally {
         cameraBusy = false;
+        cameraPhase = "idle";
+        if (sseClients.size > 0) {
+          void pollAndBroadcastTelemetry({ forceBattery: false });
+        }
       }
     },
   );
@@ -1066,6 +1165,7 @@ export function createApp(options = {}) {
     handleTelegramUpdate,
     startTelegramAckPoller,
     close: () => {
+      stopTelemetryPoller();
       pollerStopped = true;
       pollerAbortController?.abort();
       if (pollerRetryTimer !== null) {

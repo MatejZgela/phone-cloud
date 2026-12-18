@@ -1,58 +1,37 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
 }
 
 :root {
-  --chrome-height: 88px;
-  --bg-canvas: #f6f6f3;
-  --bg-card: #ffffff;
-  --bg-inset: #eeeeea;
-  --border-hairline: rgba(9, 9, 11, 0.12);
-  --text-primary: #09090b;
-  --text-secondary: #3f3f46;
-  --text-muted: #71717a;
-  --accent-amber: #b8731b;
-  --accent-amber-soft: rgba(184, 115, 27, 0.12);
-  --grid-line: rgba(9, 9, 11, 0.045);
-  color-scheme: light;
-}
-
-html.dark {
-  --bg-canvas: #080a0b;
-  --bg-card: #0e1113;
-  --bg-inset: #13181b;
+  --bg-canvas: #07090b;
+  --bg-card: #0c1013;
+  --bg-inset: #11161a;
+  --bg-screen: #080b0e;
   --border-hairline: rgba(255, 255, 255, 0.09);
-  --text-primary: #f4f4f5;
-  --text-secondary: #d4d4d8;
-  --text-muted: #8b949e;
-  --accent-amber: #d99335;
-  --accent-amber-soft: rgba(217, 147, 53, 0.12);
-  --grid-line: rgba(255, 255, 255, 0.035);
-  color-scheme: dark;
-}
-
-.stage-obsidian {
-  --bg-canvas: #050608;
-  --bg-card: #0c0f12;
-  --bg-inset: #13171b;
-  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.16);
   --text-primary: #f4f4f5;
   --text-secondary: #d4d4d8;
   --text-muted: #8b949e;
   --accent-amber: #d99335;
   --accent-amber-soft: rgba(217, 147, 53, 0.14);
-  --grid-line: rgba(255, 255, 255, 0.04);
+  --grid-line: rgba(255, 255, 255, 0.035);
   color-scheme: dark;
 }
 
-.font-display {
-  font-family: var(--font-display);
+html,
+body,
+#root {
+  overflow: hidden;
+  height: 100dvh;
+  width: 100vw;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 .bg-blueprint-grid {
@@ -62,29 +41,34 @@ html.dark {
   background-size: 48px 48px;
 }
 
-.bg-hairline-grid {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-
-html {
-  scroll-behavior: smooth;
-  font-family: var(--font-sans);
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-}
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-}
-
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.os-scroll-hidden {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.os-scroll-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes os-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.os-screen-enter {
+  animation: os-screen-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 :focus-visible {
@@ -93,10 +77,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   *,
   *::before,
   *::after {

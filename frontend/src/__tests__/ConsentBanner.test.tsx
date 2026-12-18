@@ -71,7 +71,18 @@ describe("GDPR ConsentBanner & PrivacyModal", () => {
     useConsentStore.setState({ consent: "accepted", privacyModalOpen: true });
 
     render(<PrivacyModal />);
-    await user.click(screen.getByRole("button", { name: /decline \/ withdraw/i }));
+    expect(screen.getByText(/opt-in · tier 2/i)).toBeInTheDocument();
+    expect(screen.getByText(/mat\.zgela@gmail\.com/i)).toBeInTheDocument();
+    expect(screen.getByText(/azop/i)).toBeInTheDocument();
+    expect(screen.getByText(/cloudflare.*sentry.*telegram/i)).toBeInTheDocument();
+    expect(screen.getByText(/provided as-is/i)).toBeInTheDocument();
+
+    const acceptBtn = screen.getByRole("button", { name: /accepted/i });
+    const declineBtn = screen.getByRole("button", { name: /decline \/ withdraw/i });
+    expect(acceptBtn).toHaveAttribute("aria-pressed", "true");
+    expect(declineBtn).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(declineBtn);
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(

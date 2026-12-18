@@ -511,4 +511,98 @@ describe("Phone Cloud Backend", () => {
       ackCtx.stop();
     }
   });
+
+  it("shares a single battery poller across concurrent SSE clients and broadcasts global cameraBusy/cameraPhase", async () => {
+    let batteryPolls = 0;
+    const sharedCtx = setupTestApp({
+      getBatteryStatus: async () => {
+        batteryPolls += 1;
+        return { percentage: 80, temperature: 32.0, status: "CHARGING" };
+      },
+    });
+
+    const openClient = () => {
+      const socket = new PassThrough();
+      socket.remoteAddress = "127.0.0.1";
+      const req = new http.IncomingMessage(socket);
+      req.method = "GET";
+      req.url = "/api/telemetry";
+      req.headers = { host: "127.0.0.1:3000" };
+      req.push(null);
+
+      const res = new http.ServerResponse(req);
+      const chunks = [];
+      res.write = (chunk) => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk || ""));
+        return true;
+      };
+      sharedCtx.app(req, res);
+      return { req, res, chunks };
+    };
+
+    const c1 = openClient();
+    const c2 = openClient();
+    const c3 = openClient();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    try {
+      assert.equal(batteryPolls, 1);
+      for (const client of [c1, c2, c3]) {
+        const joined = client.chunks.join("");
+        assert.match(joined, /"cameraBusy":false/);
+        assert.match(joined, /"cameraPhase":"idle"/);
+      }
+
+      const pingRes = await inject(sharedCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json" },
+        body: { sender: "Visitor", pingId: "sharedsse01" },
+      });
+      assert.equal(pingRes.status, 200);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+
+      for (const client of [c1, c2, c3]) {
+        const joined = client.chunks.join("");
+        assert.match(joined, /"cameraBusy":true/);
+        assert.match(joined, /event: ping_trace/);
+        assert.match(joined, /"totalPings":1/);
+        assert.match(joined, /"cameraPhase":"idle"/);
+      }
+      assert.equal(batteryPolls, 1);
+    } finally {
+      for (const client of [c1, c2, c3]) {
+        client.req.emit("close");
+        client.res.end();
+      }
+      sharedCtx.stop();
+    }
+  });
+
+  it("sets X-Robots-Tag: noindex, nofollow on /admin and /api/* routes, and leaves / indexable", async () => {
+    const homeRes = await inject(ctx.app, { method: "GET", url: "/" });
+    assert.equal(homeRes.status, 200);
+    assert.equal(homeRes.headers["x-robots-tag"], undefined);
+
+    const adminRes = await inject(ctx.app, { method: "GET", url: "/admin" });
+    assert.equal(adminRes.status, 200);
+    assert.equal(adminRes.headers["x-robots-tag"], "noindex, nofollow");
+
+    const consentRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/consent",
+      headers: { "Content-Type": "application/json" },
+      body: { consent: "declined" },
+    });
+    assert.equal(consentRes.status, 200);
+    assert.equal(consentRes.headers["x-robots-tag"], "noindex, nofollow");
+
+    const adminApiRes = await inject(ctx.app, {
+      method: "GET",
+      url: "/api/admin/stats",
+      headers: { Authorization: "Bearer test-admin-secret-token" },
+    });
+    assert.equal(adminApiRes.status, 200);
+    assert.equal(adminApiRes.headers["x-robots-tag"], "noindex, nofollow");
+  });
 });

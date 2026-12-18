@@ -2,34 +2,160 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Matej Žgela — Senior Frontend &amp; Full-Stack Engineer</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>MatejOS — Matej Žgela // Senior Frontend &amp; Full-Stack Engineer</title>
     <meta
       name="description"
-      content="Portfolio of Matej Žgela, Senior Frontend & Full-Stack Software Engineer in Pula, Croatia — served live from a 2019 Xiaomi Mi 9T."
+      content="MatejOS virtual smartphone portfolio for Matej Žgela, Senior Frontend & Full-Stack Software Engineer in Pula, Croatia — served live from a 2019 Xiaomi Mi 9T."
     />
+    <link rel="canonical" href="https://matejzgela.from.hr/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:wght@600;700;800&display=swap"
+
+    <!-- Open Graph / Social Cards -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MatejOS — Bare-Metal Phone Cloud" />
+    <meta
+      property="og:title"
+      content="Matej Žgela — Senior Frontend & Full-Stack Software Engineer"
     />
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem("theme");
-          if (saved === "light") {
-            document.documentElement.classList.remove("dark");
-          } else {
-            document.documentElement.classList.add("dark");
+    <meta
+      property="og:description"
+      content="Bare-metal portfolio served live from a 2019 Xiaomi Mi 9T in Pula, Croatia with real-time SSE telemetry, physical pop-up camera actuator, and production case studies."
+    />
+    <meta property="og:url" content="https://matejzgela.from.hr/" />
+    <meta property="og:image" content="https://matejzgela.from.hr/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Matej Žgela — Senior Frontend & Full-Stack Software Engineer, Bare-Metal Phone Cloud on Xiaomi Mi 9T"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Matej Žgela — Senior Frontend & Full-Stack Software Engineer"
+    />
+    <meta
+      name="twitter:description"
+      content="Bare-metal portfolio served live from a 2019 Xiaomi Mi 9T in Pula, Croatia with real-time SSE telemetry and production case studies."
+    />
+    <meta name="twitter:image" content="https://matejzgela.from.hr/og-image.png" />
+
+    <!-- Structured Data for Search Engines & AI Tools -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://matejzgela.from.hr/#person",
+            "name": "Matej Žgela",
+            "alternateName": "Matej Zgela",
+            "jobTitle": "Senior Frontend & Full-Stack Software Engineer",
+            "disambiguatingDescription": "Senior Frontend & Full-Stack Software Engineer in Pula, Croatia (Cognism, In2 Group, Algebra University, MSc Computer Science at Juraj Dobrila University of Pula) — distinct from academic geographers/climatologists sharing the same name.",
+            "url": "https://matejzgela.from.hr/",
+            "email": "mailto:mat.zgela@gmail.com",
+            "knowsLanguage": ["Croatian", "English"],
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "Pula",
+              "addressCountry": "HR"
+            },
+            "alumniOf": {
+              "@type": "CollegeOrUniversity",
+              "name": "Juraj Dobrila University of Pula"
+            },
+            "sameAs": [
+              "https://github.com/MatejZgela",
+              "https://github.com/MatejZgela/phone-cloud",
+              "https://www.linkedin.com/in/matej-zgela/"
+            ],
+            "knowsAbout": [
+              "TypeScript",
+              "Angular",
+              "React",
+              "React Native",
+              "Node.js",
+              "Micro-Frontend Architecture",
+              "Offline-First Systems",
+              "WebCrypto",
+              "PostgreSQL",
+              "SQLite",
+              "Sentry"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://matejzgela.from.hr/#website",
+            "name": "MatejOS — Matej Žgela Portfolio",
+            "url": "https://matejzgela.from.hr/",
+            "author": {
+              "@id": "https://matejzgela.from.hr/#person"
+            }
           }
-        } catch (e) {}
-      })();
+        ]
+      }
     </script>
   </head>
   <body class="antialiased selection:bg-emerald-500/20 selection:text-emerald-300">
-    <div id="root"></div>
+    <div id="root">
+      <main
+        style="max-width:760px;margin:40px auto;padding:0 20px;font-family:system-ui,-apple-system,sans-serif;color:#f4f4f5;line-height:1.6"
+      >
+        <h1>Matej Žgela — Senior Frontend &amp; Full-Stack Software Engineer</h1>
+        <p>
+          Pula, Croatia (CET) · EU, UK, US &amp; Global Remote · Croatia Hybrid/Remote · Direct,
+          EoR, or B2B Contract. MSc in Computer Science (Juraj Dobrila University, Pula); 4 years at
+          Cognism leading micro-frontend architecture, UI component library migrations, and
+          mentoring; QA/CI-CD background at In2 Group; guest frontend lecturer at Algebra
+          University.
+        </p>
+        <p>
+          This portfolio is served live over HTTPS via Cloudflare Tunnel from an unrooted 2019
+          Xiaomi Mi 9T (Snapdragon 730, Android 17 custom Pixel ROM, Termux, Node 22, SQLite) on
+          Matej&apos;s desk in Pula, featuring real-time SSE hardware telemetry and a physical
+          pop-up camera actuator.
+        </p>
+        <ul>
+          <li><a href="/MatejZgela_CV.pdf" style="color:#34d399">Download CV (PDF)</a></li>
+          <li><a href="/llms.txt" style="color:#34d399">AI / LLM Plaintext Summary (/llms.txt)</a></li>
+          <li><a href="https://github.com/MatejZgela" style="color:#34d399">GitHub</a></li>
+          <li><a href="https://www.linkedin.com/in/matej-zgela/" style="color:#34d399">LinkedIn</a></li>
+          <li><a href="mailto:mat.zgela@gmail.com" style="color:#34d399">mat.zgela@gmail.com</a></li>
+        </ul>
+        <h2>Architecture, Security &amp; Reliability</h2>
+        <ul>
+          <li><strong>Ingress &amp; Process Supervision:</strong> Cloudflare Zero Trust Tunnel (<code>--protocol http2</code>, zero open router ports) into Express on <code>127.0.0.1:3000</code>, supervised by <code>termux-services</code> (<code>runit</code>) because PM2 crash-loops on Android 17 <code>/proc/uptime</code> restrictions.</li>
+          <li><strong>Camera Actuator &amp; Abuse Protection:</strong> Argument-safe <code>execFile(&quot;am&quot;, ...)</code> intent (3500ms hold, HOME return, zero shell interpolation) protected by a 60s global mutex/cooldown and 2 req / 15m per-IP rate limit.</li>
+          <li><strong>Privacy &amp; GDPR Boundary:</strong> Front optical lens physically covered and OS mic blocked system-wide; Tier 1 analytics use daily-salted SHA-256 hashes (no raw IPs), Tier 2 cookies/Sentry Replay require explicit opt-in, and records auto-prune after 90 days.</li>
+          <li><strong>Single-Node Availability &amp; Failover:</strong> Intentional single-node home lab with an 80% battery charge cap for Li-ion longevity and no multi-region HA cluster; Cloudflare surfaces an origin error if residential fiber drops while GitHub, LinkedIn, and CV mirrors remain independent.</li>
+        </ul>
+        <h2>Experience</h2>
+        <ul>
+          <li><strong>Cognism (2022–2026)</strong> — Software Engineer (Frontend Architecture): led 10+ Prospector App micro-frontend features (~25% lower rendering overhead), drove two UI library migrations (ng-zorro → Kendo UI → PrimeNG; 25+ components, ~30% fewer regressions), modernized ~70% of NgModules to standalone + Angular Signals (~20% fewer change-detection cycles), and mentored 4–5 engineers across 150+ PRs/year (~30% less review rework).</li>
+          <li><strong>In2 Group (2021–2022)</strong> — Quality Assurance Engineer: built 100+ automated regression and performance test cases (-40% manual regression, -25% release cycles) and integrated CI/CD quality gates for IBIS healthcare software.</li>
+          <li><strong>Algebra University</strong> — Invited Guest Frontend Lecturer (modern component architecture, strict TypeScript modeling, pragmatic testing).</li>
+          <li><strong>Juraj Dobrila University, Pula</strong> — Master of Science (M.S.) in Computer Science; Croatian (Native) · English (C2).</li>
+        </ul>
+        <h2>Selected Case Studies (9 Production Systems)</h2>
+        <ul>
+          <li><strong>Bare-Metal Phone Cloud (2026):</strong> Self-hosted Xiaomi Mi 9T Node 22 / React 19 / <code>node:sqlite</code> portfolio with live SSE telemetry, <code>am</code>-intent camera actuation, and &lt;200 KB gz initial JS budget (<a href="https://github.com/MatejZgela/phone-cloud" style="color:#34d399">Source Repo</a>).</li>
+          <li><strong>Client Portal AI (2026):</strong> Zero-knowledge 10 MB chunked RSA-OAEP 4096 + AES-256-GCM envelope encryption in Web Workers (600k-iteration PBKDF2, non-extractable RSA keys, ~30 MB flat browser RAM, shelved chunked LLM ADR) with FastAPI + Google Drive resumable streaming. (Private / commercial — walkthrough on request)</li>
+          <li><strong>CrewSignum (2026):</strong> Offline-first React Native 0.81 + <code>expo-sqlite</code> workforce platform with on-device Ray-Casting geofencing and &lt;15ms PostGIS <code>SECURITY DEFINER</code> RLS queries. (Private / commercial — walkthrough on request)</li>
+          <li><strong>Istria Villa Sentinel (2026):</strong> Split-brain biometric SQLite PII vault behind a recursive Zod outbound firewall (&lt;1ms Haversine gate locks, &lt;18 MB heap), Shelly IoT alerts, and EPC SEPA / HUB3 barcodes. (Private / commercial — walkthrough on request)</li>
+          <li><strong>Mandrač Loyalty &amp; POS Companion (2026):</strong> 10,611 LOC strict TypeScript (4 runtime deps) with <code>node:sqlite</code>, salted scrypt auth, scratch ISO/IEC 18004 QR encoder, integer-cents anti-fraud engine, and 41/41 Vitest tests. (Private / commercial — walkthrough on request)</li>
+          <li><strong>MotoLog (2026):</strong> Offline-first relational <code>expo-sqlite</code> vehicle lifecycle tracker with 800px/70% JPEG pipeline, orphan-image GC, and streaming binary JSZip backups (<a href="https://github.com/MatejZgela/MotoLog" style="color:#34d399">Source Repo</a>).</li>
+          <li><strong>ProTaxi Pula (2026):</strong> Zero-React Astro 5 static app shipping 7.65 KB gz initial JS (972ms LCP, 0.0135 CLS) with strict CSP and 0 WCAG 2.2 AA violations (<a href="https://taxi-pula.eu" style="color:#34d399">Live Site</a>).</li>
+          <li><strong>Excel Factorial Row (2026):</strong> Office.js dynamic-array Excel add-in computing exact factorials 0!–500! (up to 1,135 digits) via Dedicated Web Worker BigInt prefix cache with 74/74 Vitest tests (<a href="https://github.com/MatejZgela/excel-factorial-addin" style="color:#34d399">Source Repo</a>).</li>
+          <li><strong>Marsonia d.o.o. (2026):</strong> React 19 + Vite 8 commercial showcase (&lt;70 KB gz total JS) with build-time <code>import.meta.glob</code> masonry gallery and zero-dependency lightbox (<a href="https://marsonia.hr/" style="color:#34d399">Live Site</a>).</li>
+        </ul>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

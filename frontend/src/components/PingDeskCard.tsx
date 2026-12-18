@@ -162,7 +162,7 @@ export function PingDeskCard() {
     }
   }
 
-  let buttonLabel = "Raise Desk Camera";
+  let buttonLabel = "Ping Matej's Desk";
   if (isSubmitting) {
     buttonLabel = "Actuating Pop-up Camera…";
   } else if (isIpLimited) {
@@ -177,45 +177,45 @@ export function PingDeskCard() {
     <section
       id="ping"
       aria-labelledby="ping-desk-heading"
-      className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-5 sm:p-6"
+      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <CameraIcon className="h-4 w-4 text-emerald-500" />
+      <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <CameraIcon className="h-3.5 w-3.5 shrink-0 text-amber-400" />
             <h2
               id="ping-desk-heading"
-              className="text-sm font-semibold tracking-tight text-[var(--text-primary)]"
+              className="text-xs font-semibold tracking-tight text-[var(--text-primary)]"
             >
-              Ping Matej&apos;s Desk
+              Physical Desk Actuator
             </h2>
           </div>
-          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-            Sends a live hardware command to the Xiaomi Mi 9T on my desk in Pula—physically raising
-            its motorized front pop-up camera and firing a Telegram alert. No photo is stored.
+          <p className="mt-1 text-[10.5px] leading-relaxed text-[var(--text-muted)]">
+            Raises the motorized front pop-up camera on my Xiaomi Mi 9T in Pula for 3.5s and sends a
+            Telegram alert. Lens covered, mic blocked.
           </p>
         </div>
 
-        <div className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-1 text-right font-mono tabular-nums">
-          <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+        <div className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2 py-1 text-right font-mono tabular-nums">
+          <div className="text-[8.5px] uppercase tracking-wider text-[var(--text-muted)]">
             Total
           </div>
-          <div className="text-xs font-semibold text-[var(--text-primary)]">
+          <div className="text-[11px] font-semibold text-[var(--text-primary)]">
             {totalPings !== null ? totalPings : "—"}
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+      <form onSubmit={handleSubmit} className="mt-2.5 space-y-2.5">
         <div>
           <div className="mb-1 flex items-center justify-between">
             <label
               htmlFor="ping-sender"
-              className="text-xs font-medium text-[var(--text-secondary)]"
+              className="text-[11px] font-medium text-[var(--text-secondary)]"
             >
               Your name or company <span className="text-[var(--text-muted)]">(optional)</span>
             </label>
-            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
               {sender.length}/{SENDER_MAX_LENGTH}
             </span>
           </div>
@@ -228,7 +228,7 @@ export function PingDeskCard() {
             onChange={(e) => setSender(e.target.value)}
             placeholder="Anonymous Recruiter"
             disabled={isSubmitting}
-            className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
+            className="min-h-[40px] w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
           />
         </div>
 
@@ -236,11 +236,11 @@ export function PingDeskCard() {
           <div className="mb-1 flex items-center justify-between">
             <label
               htmlFor="ping-note"
-              className="text-xs font-medium text-[var(--text-secondary)]"
+              className="text-[11px] font-medium text-[var(--text-secondary)]"
             >
               Short note <span className="text-[var(--text-muted)]">(optional)</span>
             </label>
-            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
               {note.length}/{NOTE_MAX_LENGTH}
             </span>
           </div>
@@ -253,61 +253,61 @@ export function PingDeskCard() {
             onChange={(e) => setNote(e.target.value)}
             placeholder="Checking in from [Company] — loved the Mi 9T setup."
             disabled={isSubmitting}
-            className="w-full resize-none rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
+            className="w-full resize-none rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
           />
         </div>
 
         <button
           type="submit"
           disabled={isDisabled}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 font-mono text-xs font-medium text-white tabular-nums transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-[var(--bg-inset)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-hairline)] cursor-pointer"
+          className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2.5 font-mono text-xs font-semibold text-white tabular-nums transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:border disabled:border-[var(--border-hairline)] disabled:bg-[var(--bg-inset)] disabled:text-[var(--text-muted)]"
         >
           <CameraIcon className="h-3.5 w-3.5 shrink-0" />
           <span>{buttonLabel}</span>
         </button>
 
-        <div className="flex items-center justify-between font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-          <span>60s global motor cooldown</span>
-          <span>Max 2 pings / 15m per IP</span>
+        <div className="flex items-center justify-between font-mono text-[9.5px] text-[var(--text-muted)] tabular-nums">
+          <span>60s global cooldown</span>
+          <span>2 pings / 15m per IP</span>
         </div>
       </form>
 
       {showTracePanel ? (
         <div
           aria-label="Hardware actuation trace"
-          className="mt-3.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 font-mono text-[11px]"
+          className="mt-2.5 rounded-lg border border-[var(--border-hairline)] bg-[#06080a] p-2.5 font-mono text-[10px]"
         >
-          <div className="mb-2 flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-1">
+            <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               Actuation Trace
             </span>
             <a
               href={PHONE_CLOUD_ACTUATOR_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)] hover:text-emerald-500"
+              className="inline-flex items-center gap-1 text-[9.5px] text-[var(--text-muted)] hover:text-emerald-400"
             >
               <span>Inspect server.js</span>
-              <ArrowUpRightIcon className="h-3 w-3" />
+              <ArrowUpRightIcon className="h-2.5 w-2.5" />
             </a>
           </div>
 
-          <ol className="space-y-1.5 tabular-nums">
+          <ol className="space-y-1 tabular-nums">
             {pingTrace.length === 0 ? (
-              <li className="flex items-center gap-2 text-[var(--text-muted)]">
-                <span className="w-14 shrink-0 text-right">+0ms</span>
+              <li className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                <span className="w-11 shrink-0 text-right">+0ms</span>
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 animate-pulse" />
                 <span className="font-semibold text-[var(--text-secondary)]">DISPATCH</span>
-                <span className="truncate">Sending POST /api/ping-desk to Mi 9T…</span>
+                <span className="truncate">Sending POST /api/ping-desk…</span>
               </li>
             ) : (
               pingTrace.map((entry) => (
-                <li key={entry.stage} className="flex items-start gap-2">
-                  <span className="w-14 shrink-0 text-right text-[var(--text-muted)]">
+                <li key={entry.stage} className="flex items-start gap-1.5">
+                  <span className="w-11 shrink-0 text-right text-[var(--text-muted)]">
                     {formatTraceMs(entry.elapsedMs)}
                   </span>
                   <span
-                    className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${traceDotClass(entry.status)}`}
+                    className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${traceDotClass(entry.status)}`}
                   />
                   <span className="shrink-0 font-semibold text-[var(--text-primary)]">
                     {entry.stage}
@@ -320,21 +320,21 @@ export function PingDeskCard() {
         </div>
       ) : null}
 
-      <div aria-live="polite" className="mt-3 space-y-2.5">
+      <div aria-live="polite" className="mt-2.5 space-y-2">
         {feedback.kind === "success" ? (
           <>
             <div
               role="status"
-              className="flex items-start gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300"
+              className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-[11px] text-emerald-300"
             >
-              <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <CheckCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{feedback.message}</p>
-                <p className="mt-0.5 text-[11px] opacity-85">
+                <p className="mt-0.5 text-[10px] opacity-85">
                   {pingAck
                     ? "Stepper motor actuated and acknowledged live."
                     : ackWindowOpen
-                      ? `Delivered to Telegram · Pula time ${formatPulaTime()} — if Matej happens to be at his desk, a live quick-reply can appear here.`
+                      ? `Delivered to Telegram · Pula time ${formatPulaTime()} — if Matej is at his desk, a quick-reply can appear here.`
                       : "Delivered to Matej's Telegram in Pula."}
                 </p>
               </div>
@@ -343,15 +343,15 @@ export function PingDeskCard() {
             {pingAck ? (
               <div
                 role="status"
-                className="rounded-md border border-emerald-500/40 bg-[var(--bg-inset)] p-3 text-xs"
+                className="rounded-lg border border-emerald-500/40 bg-[var(--bg-inset)] p-2.5 text-[11px]"
               >
-                <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-wider text-emerald-400">
                   <span>{pingAck.label}</span>
                   <span className="tabular-nums text-[var(--text-muted)]">
                     {formatPulaTime(pingAck.ackedAt)} Pula
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-primary)]">{pingAck.reply}</p>
+                <p className="mt-1 text-[11px] text-[var(--text-primary)]">{pingAck.reply}</p>
               </div>
             ) : null}
           </>
@@ -360,9 +360,9 @@ export function PingDeskCard() {
         {feedback.kind === "cooldown" || (feedback.kind === "idle" && isCooldownActive) ? (
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
+            className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-300"
           >
-            <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
             <p className="tabular-nums">
               {feedback.kind === "cooldown"
                 ? feedback.message
@@ -374,9 +374,9 @@ export function PingDeskCard() {
         {feedback.kind === "ip_limited" || (feedback.kind === "idle" && isIpLimited) ? (
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
+            className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-300"
           >
-            <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
             <p>{feedback.kind === "ip_limited" ? feedback.message : ipRateLimitMessage}</p>
           </div>
         ) : null}
@@ -384,9 +384,9 @@ export function PingDeskCard() {
         {feedback.kind === "error" ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300"
+            className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-[11px] text-rose-300"
           >
-            <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+            <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
             <p>{feedback.message}</p>
           </div>
         ) : null}
@@ -395,27 +395,26 @@ export function PingDeskCard() {
         !isCooldownActive &&
         !isIpLimited &&
         connectionStatus === "offline" ? (
-          <p className="font-mono text-[11px] text-rose-500">
+          <p className="font-mono text-[10px] text-rose-400">
             Browser reports offline—hardware request requires network connectivity.
           </p>
         ) : null}
       </div>
 
-      <details className="mt-3.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs">
-        <summary className="cursor-pointer select-none font-mono text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+      <details className="mt-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-2 text-[11px]">
+        <summary className="cursor-pointer select-none font-mono text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
           Why no live camera feed?
         </summary>
-        <p className="mt-2 leading-relaxed text-[11px] text-[var(--text-muted)]">
-          By design: the Mi 9T sits on a home desk in Pula with its lens covered and mic blocked
-          system-wide for home privacy and GDPR, served over residential upload bandwidth with
-          strict motor-wear limits (and Android 17 blocks background camera capture). Instead of a
-          webcam, you get the live actuation trace above, optional real-time Telegram replies when I
-          am at my desk, and the{" "}
+        <p className="mt-1.5 leading-relaxed text-[10.5px] text-[var(--text-muted)]">
+          By design: the Mi 9T sits on a home desk in Pula with its lens physically covered and mic
+          blocked system-wide for home privacy and GDPR, served over residential upload bandwidth
+          with strict motor-wear limits (and Android 17 blocks background capture). Instead of a
+          webcam, you get the live SSE actuation trace above, optional Telegram replies, and{" "}
           <a
             href={PHONE_CLOUD_ACTUATOR_URL}
             target="_blank"
             rel="noreferrer"
-            className="font-mono text-[var(--text-primary)] underline decoration-[var(--border-hairline)] underline-offset-2 hover:text-emerald-500"
+            className="font-mono text-[var(--text-primary)] underline decoration-[var(--border-hairline)] underline-offset-2 hover:text-emerald-400"
           >
             server.js actuator code
           </a>

@@ -1,18 +1,13 @@
-import { Suspense, lazy, useEffect, useRef } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { ConsentBanner } from "./components/ConsentBanner";
-import { ExperienceSection } from "./components/ExperienceSection";
-import { Footer } from "./components/Footer";
-import { GlobalScrollHud } from "./components/GlobalScrollHud";
-import { Header } from "./components/Header";
+import { LeftHudPanel } from "./components/LeftHudPanel";
+import { MatejOsShell } from "./components/MatejOsShell";
+import { Mi9tChassis } from "./components/Mi9tChassis";
 import { PrivacyModal } from "./components/PrivacyModal";
-import { ProjectsSection } from "./components/ProjectsSection";
-import { ScrollytellingStage } from "./components/ScrollytellingStage";
-import { TelemetryBar } from "./components/TelemetryBar";
-import { useScrollMilestones } from "./lib/analytics";
-import { useViewportModeSync } from "./lib/useViewportMode";
+import { WorkstationTopBar } from "./components/WorkstationTopBar";
 import { acquireTelemetryStream } from "./services/telemetryStream";
 import { useConsentStore } from "./stores/useConsentStore";
-import { useStageStore } from "./stores/useStageStore";
+import { useOsStore } from "./stores/useOsStore";
 
 const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
 
@@ -24,68 +19,32 @@ function isAdminPath(): boolean {
 
 export function App() {
   const isAdminRoute = isAdminPath();
-  const chromeRef = useRef<HTMLDivElement>(null);
-  const footerSentinelRef = useRef<HTMLDivElement>(null);
-  const isClimax = useStageStore((s) => s.isClimax);
-  const setHudVisible = useStageStore((s) => s.setHudVisible);
   const syncReplayFromStoredConsent = useConsentStore(
     (s) => s.syncReplayFromStoredConsent,
   );
-
-  useViewportModeSync();
-  useScrollMilestones(!isAdminRoute);
+  const syncFromHash = useOsStore((s) => s.syncFromHash);
 
   useEffect(() => {
     if (isAdminRoute) return;
     syncReplayFromStoredConsent();
-    return acquireTelemetryStream();
-  }, [isAdminRoute, syncReplayFromStoredConsent]);
+    const releaseStream = acquireTelemetryStream();
 
-  useEffect(() => {
-    if (isAdminRoute) return;
-    const chromeEl = chromeRef.current;
-    if (!chromeEl || typeof document === "undefined") return;
-
-    const updateHeight = () => {
-      const height = Math.ceil(chromeEl.getBoundingClientRect().height);
-      if (height > 0) {
-        document.documentElement.style.setProperty("--chrome-height", `${height}px`);
-      }
+    const onHashChange = () => {
+      syncFromHash();
     };
+    window.addEventListener("hashchange", onHashChange);
 
-    updateHeight();
-
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(updateHeight);
-    observer.observe(chromeEl);
-    return () => observer.disconnect();
-  }, [isAdminRoute]);
-
-  useEffect(() => {
-    if (isAdminRoute) return;
-    const sentinel = footerSentinelRef.current;
-    if (!sentinel || typeof IntersectionObserver === "undefined") {
-      setHudVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const footerVisible = entries.some((entry) => entry.isIntersecting);
-        setHudVisible(!footerVisible);
-      },
-      { threshold: 0.1 },
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [isAdminRoute, setHudVisible]);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      releaseStream();
+    };
+  }, [isAdminRoute, syncFromHash, syncReplayFromStoredConsent]);
 
   if (isAdminRoute) {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[var(--bg-canvas)] p-8 font-mono text-xs text-[var(--text-muted)]">
+          <div className="h-full bg-[var(--bg-canvas)] p-8 font-mono text-xs text-[var(--text-muted)]">
             Loading admin console…
           </div>
         }
@@ -96,25 +55,16 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] pb-16">
-      <div
-        ref={chromeRef}
-        className={`sticky top-0 z-50 transition-colors duration-300 ${
-          isClimax ? "stage-obsidian dark" : ""
-        }`}
-      >
-        <TelemetryBar />
-        <Header />
-      </div>
-      <main>
-        <ScrollytellingStage />
-        <ProjectsSection />
-        <ExperienceSection />
+    <div className="bg-blueprint-grid flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <WorkstationTopBar />
+
+      <main className="flex-1 min-h-0 w-full overflow-hidden lg:grid lg:grid-cols-[minmax(360px,460px)_auto] lg:items-center lg:justify-center lg:gap-14 lg:px-10">
+        <LeftHudPanel />
+        <Mi9tChassis>
+          <MatejOsShell />
+        </Mi9tChassis>
       </main>
-      <GlobalScrollHud />
-      <div ref={footerSentinelRef}>
-        <Footer />
-      </div>
+
       <ConsentBanner />
       <PrivacyModal />
     </div>

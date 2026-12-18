@@ -3,6 +3,7 @@ import { PHONE_CLOUD_REPO_URL } from "./profile";
 export interface ProjectCaseStudy {
   readonly id: string;
   readonly name: string;
+  readonly year: string;
   readonly category: string;
   readonly tagline: string;
   readonly stack: readonly string[];
@@ -13,12 +14,14 @@ export interface ProjectCaseStudy {
   readonly isThisServer?: boolean;
   readonly repoUrl?: string;
   readonly liveUrl?: string;
+  readonly accessNote?: string;
 }
 
 export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "phone-cloud",
     name: "Bare-Metal Phone Cloud",
+    year: "2026",
     category: "Live Hardware, Observability & Telemetry Platform",
     tagline:
       "This portfolio, self-hosted on a 2019 Xiaomi Mi 9T on my desk in Pula with live SSE telemetry and physical camera actuation.",
@@ -48,11 +51,12 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "client-portal-ai",
     name: "Client Portal AI",
+    year: "2026",
     category: "Zero-Knowledge Document SaaS & Streaming Engine",
     tagline:
       "Client onboarding and document collection featuring 4096-bit RSA + AES-256-GCM envelope encryption in Web Workers and resumable Google Drive proxying.",
     stack: [
-      "Angular 18",
+      "Angular 22",
       "TypeScript",
       "RxJS",
       "WebCrypto",
@@ -63,6 +67,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Gemini API",
     ],
     featured: true,
+    accessNote:
+      "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
     problem:
       "Regulated advisory teams needed sensitive multi-gigabyte client PDFs stored in cloud drives without exposing plaintext to central servers or crashing browser tabs from RAM bloat.",
     architecture:
@@ -76,6 +82,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "crewsignum",
     name: "CrewSignum",
+    year: "2026",
     category: "Offline-First Field Workforce & Geospatial Platform",
     tagline:
       "React Native (Bridgeless) mobile workforce engine and shared Angular operations dashboard backed by PostGIS and multi-tenant RLS.",
@@ -90,6 +97,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Sentry",
     ],
     featured: true,
+    accessNote:
+      "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
     problem:
       "Construction and field crews regularly lose cellular signal in basements and rural sites, dropping naive HTTP timesheets while continuous GPS polling drains worker batteries.",
     architecture:
@@ -103,6 +112,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "istria-villa-sentinel",
     name: "Istria Villa Sentinel",
+    year: "2026",
     category: "Zero-PII Mobile Stewardship, IoT & Fiscal Platform",
     tagline:
       "Split-brain biometric SQLite vault, forensic 15-slot inspection workflow, Shelly IoT breaker alerts, and Croatian fiscal invoicing.",
@@ -118,6 +128,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Jest",
     ],
     featured: true,
+    accessNote:
+      "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
     problem:
       "Unoccupied €1M–€3M villas risk six-figure water/storm insurance denials without verifiable 7–14 day inspections, while storing owner addresses and gate codes in the cloud creates a burglary breach target.",
     architecture:
@@ -131,6 +143,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "mandrac-pos",
     name: "Mandrač Loyalty & POS Companion",
+    year: "2026",
     category: "Hospitality POS & Pure-TypeScript Crypto Engine",
     tagline:
       "Multi-location loyalty companion in 10,611 LOC strict TypeScript (4 runtime deps) with node:sqlite, salted scrypt auth, and a scratch ISO QR encoder.",
@@ -144,6 +157,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Vitest",
     ],
     featured: true,
+    accessNote:
+      "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
     problem:
       "Hospitality venues needed multi-location loyalty and staff anti-fraud enforcement without heavy framework overhead, floating-point rounding drift, or third-party QR dependencies.",
     architecture:
@@ -157,6 +172,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "motolog",
     name: "MotoLog",
+    year: "2026",
     category: "Offline-First Cross-Platform Maintenance Tracker",
     tagline:
       "Relational expo-sqlite vehicle lifecycle manager with ~85%-smaller image normalization, streaming JSZip archives, and Sentry tracing.",
@@ -169,6 +185,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Sentry",
     ],
     featured: true,
+    repoUrl: "https://github.com/MatejZgela/MotoLog",
     problem:
       "Serialized AsyncStorage collections froze UI threads for 3–5s on mid-tier Android phones, while uncompressed receipt photos and Base64 JSON backups triggered OOM crashes.",
     architecture:
@@ -182,6 +199,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "protaxi-pula",
     name: "ProTaxi Pula",
+    year: "2026",
     category: "Zero-React Static Editorial & Quote Funnel",
     tagline:
       "Astro 5 web app shipping 0 KB client React and 7.65 KB gz initial JS (972ms LCP, 0.0135 CLS) with 0 WCAG 2.2 AA violations.",
@@ -207,7 +225,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   },
   {
     id: "excel-factorial-row",
-    name: "Excel Factorial Row (BIGMATH.FACTORIALROW)",
+    name: "Excel Factorial Row",
+    year: "2026",
     category: "Office.js Shared Runtime & Web Worker Engine",
     tagline:
       "Dynamic-array Excel add-in computing exact factorials 0!–500! (up to 1,135 digits) via a Dedicated Web Worker BigInt prefix cache.",
@@ -220,6 +239,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Vitest",
     ],
     featured: false,
+    repoUrl: "https://github.com/MatejZgela/excel-factorial-addin",
     problem:
       "Excel's built-in FACT(N) overflows to #NUM! above 170!, truncates precision past 15 digits at 21!, and cannot dynamically spill a full sequence or toggle Row/Column orientation.",
     architecture:
@@ -232,6 +252,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
   {
     id: "marsonia",
     name: "Marsonia d.o.o.",
+    year: "2026",
     category: "Commercial Web Architecture & Asset Pipeline",
     tagline:
       "Conversion-focused web application (<70 KB gz total JS, <2.5s builds) with Vite import.meta.glob masonry gallery and zero-dependency lightbox.",
@@ -240,16 +261,17 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Vite 8",
       "Tailwind CSS",
       "IntersectionObserver",
-      "TypeScript",
+      "Web3Forms",
     ],
     featured: false,
+    liveUrl: "https://marsonia.hr/",
     problem:
       "Construction showcase sites often bundle heavy animation/gallery libraries and manually wire dozens of portfolio imports, degrading mobile LCP and maintainability.",
     architecture:
       "Used Vite build-time import.meta.glob to ingest 40+ project images into a CSS masonry grid with derived alt metadata, custom IntersectionObserver scroll hooks, GPU parallax, and a race-condition-guarded serverless lead form.",
     tradeoffs: [
       "Replaced heavy scroll/lightbox dependencies with native IntersectionObserver hooks and keyboard-accessible modal isolation (<70 KB gz total JS).",
-      "Eliminated dedicated backend attack surface using schema-validated serverless form submission with explicit loading/error state guards.",
+      "Eliminated dedicated backend attack surface using serverless form submission (Web3Forms) with consent gating and explicit loading/error state guards.",
     ],
   },
 ];
