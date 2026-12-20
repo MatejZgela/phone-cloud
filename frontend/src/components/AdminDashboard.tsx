@@ -300,7 +300,9 @@ export default function AdminDashboard() {
                         key={item.source}
                         className="flex justify-between text-[var(--text-secondary)]"
                       >
-                        <span className="truncate pr-3">{item.source}</span>
+                        <span title={item.source} className="truncate pr-3">
+                          {item.source}
+                        </span>
                         <span className="text-[var(--text-primary)]">{item.count}</span>
                       </li>
                     ))

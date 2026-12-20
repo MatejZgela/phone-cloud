@@ -45,11 +45,17 @@ export function ArchitectureScreen() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 font-mono text-[10px]">
                       <span className="font-semibold text-emerald-400">{node.step}</span>
-                      <span className="truncate font-semibold text-[var(--text-primary)]">
+                      <span
+                        title={node.title}
+                        className="truncate font-semibold text-[var(--text-primary)]"
+                      >
                         {node.title}
                       </span>
                     </div>
-                    <p className="truncate font-mono text-[9.5px] text-[var(--text-muted)]">
+                    <p
+                      title={node.subtitle}
+                      className="truncate font-mono text-[9.5px] text-[var(--text-muted)]"
+                    >
                       {node.subtitle}
                     </p>
                   </div>

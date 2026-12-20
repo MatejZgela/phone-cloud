@@ -301,7 +301,9 @@ export function PingDeskCard() {
                 <span className="w-11 shrink-0 text-right">+0ms</span>
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 animate-pulse" />
                 <span className="font-semibold text-[var(--text-secondary)]">DISPATCH</span>
-                <span className="truncate">Sending POST /api/ping-desk…</span>
+                <span title="Sending POST /api/ping-desk…" className="truncate">
+                  Sending POST /api/ping-desk…
+                </span>
               </li>
             ) : (
               pingTrace.map((entry) => (

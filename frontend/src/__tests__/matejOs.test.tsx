@@ -61,6 +61,13 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     });
     expect(within(hudPanel).getByText(/direct \/ eor \/ b2b/i)).toBeInTheDocument();
     expect(within(hudPanel).getByText(/android 17 custom rom/i)).toBeInTheDocument();
+    expect(
+      within(hudPanel).getByTitle("NODE 22 • ANDROID 17 CUSTOM ROM • 80% CAP"),
+    ).toBeInTheDocument();
+    expect(within(hudPanel).getByText("SYNCING")).toHaveClass(
+      "shrink-0",
+      "whitespace-nowrap",
+    );
 
     const engineerSummary = screen.getByRole("region", { name: /engineer summary/i });
     expect(within(engineerSummary).getByText(/matej žgela/i)).toBeInTheDocument();
@@ -230,6 +237,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
 
     for (const node of ARCHITECTURE_NODES) {
       expect(screen.getByText(node.title)).toBeInTheDocument();
+      expect(screen.getByTitle(node.subtitle)).toBeInTheDocument();
     }
 
     await user.click(screen.getByRole("button", { name: /android 17 intent/i }));
@@ -270,6 +278,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     for (const project of flagshipProjects) {
       expect(screen.getByText(project.name)).toBeInTheDocument();
     }
+    expect(screen.getByTitle(flagshipProjects[0]!.name)).toBeInTheDocument();
     for (const project of moreProjects) {
       expect(screen.queryByText(project.name)).not.toBeInTheDocument();
     }
@@ -335,7 +344,13 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
 
     for (const item of EXPERIENCE) {
       expect(screen.getByText(item.organization)).toBeInTheDocument();
+      expect(screen.getByTitle(item.role)).toBeInTheDocument();
+      expect(screen.getByTitle(item.location)).toBeInTheDocument();
     }
+    expect(screen.getByText("Apr 2022 – May 2026")).toHaveClass(
+      "shrink-0",
+      "whitespace-nowrap",
+    );
 
     await user.click(screen.getByRole("button", { name: /cognism/i }));
     expect(screen.getByText(/-25%/)).toBeInTheDocument();

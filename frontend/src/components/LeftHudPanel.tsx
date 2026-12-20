@@ -61,10 +61,16 @@ export function LeftHudPanel() {
             key={item.label}
             className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2"
           >
-            <span className="block font-mono text-[9.5px] text-[var(--text-muted)]">
+            <span
+              title={item.label}
+              className="block truncate font-mono text-[9.5px] text-[var(--text-muted)]"
+            >
               {item.label}
             </span>
-            <span className="mt-0.5 block text-xs font-semibold text-[var(--text-primary)]">
+            <span
+              title={item.value}
+              className="mt-0.5 block truncate text-xs font-semibold text-[var(--text-primary)]"
+            >
               {item.value}
             </span>
           </div>
@@ -105,19 +111,24 @@ export function LeftHudPanel() {
         })}
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4 font-mono text-[10px] tracking-wider">
-        <span className="text-[var(--text-muted)]">
+      <div className="mt-6 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4 font-mono text-[10px] tracking-wide">
+        <span
+          title="NODE 22 • ANDROID 17 CUSTOM ROM • 80% CAP"
+          className="min-w-0 truncate text-[var(--text-muted)]"
+        >
           NODE 22 • ANDROID 17 CUSTOM ROM • 80% CAP
         </span>
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => openApp("privacy")}
-            className="cursor-pointer text-[var(--text-muted)] underline decoration-[var(--border-hairline)] underline-offset-2 hover:text-[var(--text-primary)]"
+            className="shrink-0 whitespace-nowrap cursor-pointer text-[var(--text-muted)] underline decoration-[var(--border-hairline)] underline-offset-2 hover:text-[var(--text-primary)]"
           >
             Privacy
           </button>
-          <span className={`rounded border px-2 py-0.5 font-semibold ${badgeClass}`}>
+          <span
+            className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 font-semibold ${badgeClass}`}
+          >
             {badgeLabel}
           </span>
         </div>

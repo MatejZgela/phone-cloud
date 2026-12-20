@@ -32,16 +32,26 @@ export function ExperienceScreen() {
                   className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-white/[0.03]"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    <p
+                      title={item.organization}
+                      className="truncate text-xs font-semibold text-[var(--text-primary)]"
+                    >
                       {item.organization}
                     </p>
-                    <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
+                    <p
+                      title={item.role}
+                      className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]"
+                    >
                       {item.role}
                     </p>
                     <div className="mt-1 flex items-center gap-1.5 font-mono text-[9.5px] text-[var(--text-muted)]">
-                      <span className="text-emerald-400">{item.period}</span>
-                      <span>•</span>
-                      <span className="truncate">{item.location}</span>
+                      <span className="shrink-0 whitespace-nowrap text-emerald-400">
+                        {item.period}
+                      </span>
+                      <span className="shrink-0">•</span>
+                      <span title={item.location} className="min-w-0 truncate">
+                        {item.location}
+                      </span>
                     </div>
                   </div>
                   <ChevronDownIcon
@@ -64,7 +74,10 @@ export function ExperienceScreen() {
                           <span className="block text-[10px] font-semibold text-emerald-400">
                             {metric.value}
                           </span>
-                          <span className="block truncate text-[8.5px] text-[var(--text-muted)]">
+                          <span
+                            title={metric.label}
+                            className="block truncate text-[8.5px] text-[var(--text-muted)]"
+                          >
                             {metric.label}
                           </span>
                         </div>

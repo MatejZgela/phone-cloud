@@ -151,8 +151,16 @@ export function TelemetryScreen() {
           </div>
           <div className="min-w-0 font-mono">
             <p className="text-[9.5px] uppercase text-[var(--text-muted)]">Battery</p>
-            <p className="truncate text-[11px] font-semibold text-emerald-400">80% CAP</p>
-            <p className="truncate text-[9.5px] text-[var(--text-secondary)]">
+            <p
+              title="80% CAP"
+              className="truncate text-[11px] font-semibold text-emerald-400"
+            >
+              80% CAP
+            </p>
+            <p
+              title={formatBatteryStatus(batteryStatus)}
+              className="truncate text-[9.5px] text-[var(--text-secondary)]"
+            >
               {formatBatteryStatus(batteryStatus)}
             </p>
           </div>
@@ -188,7 +196,10 @@ export function TelemetryScreen() {
           <div className="min-w-0 font-mono">
             <p className="text-[9.5px] uppercase text-[var(--text-muted)]">Thermal</p>
             <p className={`text-[11px] font-semibold ${tempMeta.text}`}>{tempMeta.label}</p>
-            <p className="truncate text-[9.5px] text-[var(--text-secondary)]">
+            <p
+              title={formatBatteryTemp(batteryTempC)}
+              className="truncate text-[9.5px] text-[var(--text-secondary)]"
+            >
               {formatBatteryTemp(batteryTempC)}
             </p>
           </div>
@@ -247,12 +258,18 @@ export function TelemetryScreen() {
             </li>
           ) : (
             eventLog.map((entry) => (
-              <li key={entry.id} className="flex items-baseline gap-1.5 truncate">
+              <li
+                key={entry.id}
+                title={`[${entry.time}] ${entry.tag} ${entry.detail}`}
+                className="flex min-w-0 items-baseline gap-1.5"
+              >
                 <span className="shrink-0 text-[var(--text-muted)]">[{entry.time}]</span>
                 <span className={`shrink-0 font-semibold ${logToneClass(entry.tone)}`}>
                   {entry.tag}
                 </span>
-                <span className="truncate text-[var(--text-muted)]">{entry.detail}</span>
+                <span title={entry.detail} className="truncate text-[var(--text-muted)]">
+                  {entry.detail}
+                </span>
               </li>
             ))
           )}

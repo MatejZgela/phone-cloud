@@ -36,13 +36,18 @@ export function CaseStudiesScreen() {
           className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-white/[0.03]"
         >
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-xs font-semibold text-[var(--text-primary)]">
+            <h3
+              title={project.name}
+              className="truncate text-xs font-semibold text-[var(--text-primary)]"
+            >
               {project.name}
             </h3>
             <div className="mt-0.5 flex items-center gap-2 font-mono text-[9.5px] text-[var(--text-muted)]">
               <span>{project.year}</span>
               <span>•</span>
-              <span className="truncate text-emerald-400/90">{primaryTech}</span>
+              <span title={primaryTech} className="truncate text-emerald-400/90">
+                {primaryTech}
+              </span>
               {project.liveUrl || project.isThisServer ? (
                 <>
                   <span>•</span>
