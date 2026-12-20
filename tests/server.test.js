@@ -213,8 +213,41 @@ describe("Phone Cloud Backend", () => {
       body: {},
     });
     assert.equal(third.status, 429);
-    assert.match(third.json().error, /15 minutes/);
-    assert.equal(third.json().retryAfterSec, undefined);
+    assert.equal(third.json().error, "Hardware motor cooling down");
+    assert.ok(third.json().retryAfterSec >= 1);
+
+    const ipLimitCtx = setupTestApp({ cooldownMs: 1, pingMaxPerWindow: 2 });
+    try {
+      const r1 = await inject(ipLimitCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json" },
+        body: {},
+      });
+      assert.equal(r1.status, 200);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const r2 = await inject(ipLimitCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json" },
+        body: {},
+      });
+      assert.equal(r2.status, 200);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const r3 = await inject(ipLimitCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json" },
+        body: {},
+      });
+      assert.equal(r3.status, 429);
+      assert.match(r3.json().error, /15 minutes/);
+      assert.equal(r3.json().retryAfterSec, undefined);
+    } finally {
+      ipLimitCtx.stop();
+    }
 
     const failingCtx = setupTestApp({
       triggerCamera: async () => {
@@ -230,7 +263,8 @@ describe("Phone Cloud Backend", () => {
       });
       assert.equal(failRes.status, 500);
       assert.equal(failRes.json().error, "Hardware trigger failed");
-      assert.equal(failRes.json().detail, "am invocation failed");
+      assert.equal(failRes.json().detail, undefined);
+      assert.ok(!failRes.text.includes("am invocation failed"));
     } finally {
       failingCtx.stop();
     }
@@ -312,7 +346,7 @@ describe("Phone Cloud Backend", () => {
     assert.match(String(decline.headers["set-cookie"] || ""), /Max-Age=0/i);
   });
 
-  it("prunes analytics rows older than retentionDays while keeping recent rows", () => {
+  it("prunes analytics rows older than retentionDays and scrubs old ping PII while keeping recent rows and total count", () => {
     ctx.db
       .prepare(
         `INSERT INTO visits (created_at, path, visitor_hash) VALUES
@@ -327,12 +361,35 @@ describe("Phone Cloud Backend", () => {
          (datetime('now', '-1 days'), '11111111-1111-4111-8111-111111111111', 'newhash', 'cv_download', 'cv')`,
       )
       .run();
+    ctx.db
+      .prepare(
+        `INSERT INTO pings (created_at, sender, note, ack_reply, ping_id) VALUES
+         (datetime('now', '-120 days'), 'Old Visitor', 'Old note', 'Old reply', 'oldping01'),
+         (datetime('now', '-2 days'), 'Recent Visitor', 'Recent note', 'Recent reply', 'newping01')`,
+      )
+      .run();
 
     const pruned = ctx.pruneAnalytics(90);
     assert.equal(pruned.deletedVisits, 1);
     assert.equal(pruned.deletedEvents, 1);
+    assert.equal(pruned.scrubbedPings, 1);
     assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM visits").get().c, 1);
     assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM events").get().c, 1);
+    assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM pings").get().c, 2);
+
+    const oldPing = ctx.db
+      .prepare("SELECT sender, note, ack_reply FROM pings WHERE ping_id = ?")
+      .get("oldping01");
+    assert.equal(oldPing.sender, null);
+    assert.equal(oldPing.note, null);
+    assert.equal(oldPing.ack_reply, null);
+
+    const newPing = ctx.db
+      .prepare("SELECT sender, note, ack_reply FROM pings WHERE ping_id = ?")
+      .get("newping01");
+    assert.equal(newPing.sender, "Recent Visitor");
+    assert.equal(newPing.note, "Recent note");
+    assert.equal(newPing.ack_reply, "Recent reply");
   });
 
   it("protects /api/admin/* with Bearer token and dispatches digest only via Bot #2", async () => {
@@ -866,12 +923,12 @@ describe("Phone Cloud Backend", () => {
     }
   });
 
-  it("prunes daily_salts older than 1 day while keeping today's salt and recent visits/events", () => {
+  it("discards previous UTC-day salts immediately on prune and rollover while keeping today's salt", () => {
     const today = new Date().toISOString().slice(0, 10);
     ctx.db
       .prepare(
         `INSERT INTO daily_salts (day, salt) VALUES
-         (date('now', '-2 days'), 'oldsalt'),
+         (date('now', '-1 day'), 'yesterdaysalt'),
          (?, 'todaysalt')`,
       )
       .run(today);
@@ -892,11 +949,60 @@ describe("Phone Cloud Backend", () => {
     assert.equal(pruned.deletedSalts, 1);
     assert.equal(pruned.deletedVisits, 0);
     assert.equal(pruned.deletedEvents, 0);
+    assert.equal(pruned.scrubbedPings, 0);
 
     const remainingSalts = ctx.db
       .prepare("SELECT day FROM daily_salts")
       .all()
       .map((r) => r.day);
     assert.deepEqual(remainingSalts, [today]);
+
+    // Also verify getDailySalt rollover discards stale salts immediately
+    ctx.db
+      .prepare("DELETE FROM daily_salts")
+      .run();
+    ctx.db
+      .prepare("INSERT INTO daily_salts (day, salt) VALUES ('2020-01-01', 'verystale')")
+      .run();
+    // Trigger rollover via a visit request
+    return inject(ctx.app, { method: "GET", url: "/" }).then((res) => {
+      assert.equal(res.status, 200);
+      const afterRollover = ctx.db
+        .prepare("SELECT day FROM daily_salts")
+        .all()
+        .map((r) => r.day);
+      assert.deepEqual(afterRollover, [today]);
+    });
+  });
+
+  it("sets baseline security headers on / and /api/* and HSTS only over HTTPS", async () => {
+    const httpHome = await inject(ctx.app, { method: "GET", url: "/" });
+    assert.equal(httpHome.status, 200);
+    assert.equal(httpHome.headers["x-content-type-options"], "nosniff");
+    assert.equal(httpHome.headers["referrer-policy"], "strict-origin-when-cross-origin");
+    assert.equal(httpHome.headers["x-frame-options"], "DENY");
+    assert.match(httpHome.headers["permissions-policy"], /camera=\(\)/);
+    assert.equal(httpHome.headers["cross-origin-opener-policy"], "same-origin");
+    assert.match(httpHome.headers["content-security-policy"], /default-src 'self'/);
+    assert.match(httpHome.headers["content-security-policy"], /script-src 'self'/);
+    assert.equal(httpHome.headers["strict-transport-security"], undefined);
+
+    const httpsApi = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/consent",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-Proto": "https",
+      },
+      body: { consent: "declined" },
+    });
+    assert.equal(httpsApi.status, 200);
+    assert.equal(httpsApi.headers["x-content-type-options"], "nosniff");
+    assert.equal(httpsApi.headers["x-frame-options"], "DENY");
+    assert.match(httpsApi.headers["content-security-policy"], /frame-ancestors 'none'/);
+    assert.equal(
+      httpsApi.headers["strict-transport-security"],
+      "max-age=31536000; includeSubDomains",
+    );
   });
 });

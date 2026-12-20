@@ -312,6 +312,10 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     expect(
       screen.getByText(/sanitized architecture & code walkthrough available during interviews/i),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /request walkthrough/i })).toHaveAttribute(
+      "href",
+      "mailto:mat.zgela@gmail.com?subject=Architecture%20walkthrough%20request%3A%20Client%20Portal%20AI",
+    );
     expect(sendBeaconMock).not.toHaveBeenCalled();
 
     useConsentStore.setState({ consent: "accepted" });

@@ -123,7 +123,7 @@ export const PROFILE: ProfileData = {
     },
   ],
   highlights: [
-    { label: "Cognism (2022–2026)", value: "Micro-Frontends & UI Systems" },
+    { label: "Cognism (Apr 2022–May 2026)", value: "Micro-Frontends & UI Systems" },
     { label: "In2 Group (2021–2022)", value: "QA Automation & CI/CD" },
     { label: "Education & Teaching", value: "MSc CS · Algebra Lecturer" },
     { label: "Production Host", value: "Xiaomi Mi 9T · Node 22" },
@@ -132,8 +132,8 @@ export const PROFILE: ProfileData = {
 
 export const ABOUT_PROFILE: AboutProfileData = {
   introParagraphs: [
-    "Frontend and full-stack engineer with 4 years at Cognism designing enterprise micro-frontends, leading two UI library migrations (ng-zorro to Kendo UI, then PrimeNG), modernizing ~70% of legacy NgModules to standalone components with Angular Signals, and mentoring 4–5 engineers across 150+ PRs/year.",
-    "Outside enterprise SaaS, I build offline-first React Native / expo-sqlite mobile apps, zero-knowledge WebCrypto document pipelines, and bare-metal Node.js systems—backed by an MSc in Computer Science (Juraj Dobrila University, Pula), QA/CI-CD roots at In2 Group, and guest lecturing in Frontend Development at Algebra University.",
+    "Frontend and full-stack engineer with 4 years at Cognism (Apr 2022 – May 2026) designing enterprise micro-frontends, leading two UI library migrations (ng-zorro to Kendo UI, then PrimeNG), modernizing ~70% of legacy NgModules to standalone components with Angular Signals, and mentoring 4–5 engineers across 150+ PRs/year.",
+    "Across independent and commercial systems built in 2026 alongside enterprise SaaS work, I build offline-first React Native / expo-sqlite mobile apps, client-side encrypted WebCrypto document pipelines, and bare-metal Node.js systems—backed by an MSc in Computer Science (Juraj Dobrila University, Pula), QA/CI-CD roots at In2 Group, and guest lecturing in Frontend Development at Algebra University.",
   ],
   languages: "Croatian (Native) · English (C2)",
   focusGroups: [
@@ -192,7 +192,7 @@ export const EXPERIENCE: readonly ExperienceItem[] = [
     id: "cognism",
     role: "Software Engineer (Frontend Architecture)",
     organization: "Cognism",
-    period: "2022 – 2026",
+    period: "Apr 2022 – May 2026",
     location: "Remote · B2B Sales Intelligence",
     summary:
       "Led frontend feature architecture, UI library modernizations, and code-review mentorship across Cognism's B2B Prospector App in a distributed micro-frontend codebase.",
@@ -267,9 +267,9 @@ export const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     id: "tunnel",
     step: "01",
     title: "Cloudflare Tunnel",
-    subtitle: "Zero-open-port TLS ingress · HTTP/2 + edge failover",
+    subtitle: "Zero-open-port TLS ingress · HTTP/2",
     detail:
-      "Terminates HTTPS on residential fiber via cloudflared (--protocol http2) without router port-forwarding, forwarding unbuffered SSE frames and Cloudflare geolocation headers to localhost. Backed by an edge failover Worker (edge-failover/worker.js) that serves a static portfolio/CV snapshot only if the Mi 9T origin goes offline.",
+      "Terminates HTTPS on residential fiber via cloudflared (--protocol http2) without router port-forwarding, forwarding unbuffered SSE frames and Cloudflare geolocation headers to localhost. An optional Cloudflare Worker static edge failover mirror (edge-failover/worker.js, ready for edge deployment) can serve a static portfolio/CV snapshot if the Mi 9T origin goes offline.",
     sourceFile: "server.js",
     sourceUrl: PHONE_CLOUD_ACTUATOR_URL,
   },
@@ -328,13 +328,13 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
   },
   {
     id: "privacy-tiering",
-    title: "Two-Tier GDPR Analytics & 90-Day Pruning",
+    title: "Two-Tier Privacy-Minimized Analytics & 90-Day Pruning",
     shortLabel: "03 GDPR & Pruning",
     relatedNodeId: "tunnel",
     constraint:
       "Understand recruiter traffic without storing raw visitor IPs or dropping tracking cookies before explicit consent.",
     decision:
-      "Tier 1 logs daily-salted SHA-256 hashes and Cloudflare city/country headers; Tier 2 cookies, beacons, and Sentry Replay stay gated until Accept.",
+      "Tier 1 logs daily-salted SHA-256 pseudonymous hashes (previous-day salts discarded at UTC rollover) and Cloudflare city/country headers; Tier 2 cookies, beacons, and Sentry Replay stay gated until Accept. Visits/events are deleted and ping text fields scrubbed after 90 days.",
   },
   {
     id: "single-origin",
@@ -354,7 +354,7 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
     constraint:
       "Visitors reasonably wonder if the motor really moves, yet streaming a live home camera leaks room occupancy/NDAs, violates bystander GDPR, saturates residential upload, invites motor-wear scraping, and Android 17 blocks background capture.",
     decision:
-      "Keep the lens covered and mic blocked system-wide by design; instead expose a real-time SSE actuation trace, open server.js source for inspection, and optional live Telegram quick-replies when at the desk.",
+      "Keep the lens covered and mic blocked system-wide by design; instead expose a real-time server-side OS intent execution trace, open server.js source for inspection, and optional live Telegram quick-replies when at the desk.",
   },
   {
     id: "single-node-failover",
@@ -364,7 +364,7 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
     constraint:
       "A single desk-hosted phone over residential fiber has no multi-region HA cluster—power loss, ISP outages, or thermal reboots take the live node offline.",
     decision:
-      "Embrace single-node honesty rather than faking cloud HA: runit auto-restarts crashed processes locally, and a Cloudflare Worker static edge failover mirror keeps the portfolio and CV reachable with a calm failover banner if residential fiber or hardware goes offline.",
+      "Embrace single-node honesty rather than faking cloud HA: runit auto-restarts crashed processes locally, and an optional Cloudflare Worker static edge failover mirror (edge-failover/worker.js, ready for edge deployment) can keep the portfolio and CV reachable with a calm failover banner if residential fiber or hardware goes offline.",
   },
 ];
 

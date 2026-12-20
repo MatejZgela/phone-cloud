@@ -427,7 +427,7 @@ export function PingDeskCard() {
           By design: the Mi 9T sits on a home desk in Pula with its lens physically covered and mic
           blocked system-wide for home privacy and GDPR, served over residential upload bandwidth
           with strict motor-wear limits (and Android 17 blocks background capture). Instead of a
-          webcam, you get the live SSE actuation trace above, optional Telegram replies, and{" "}
+          webcam, you get the live server-side OS intent trace above, optional Telegram replies, and{" "}
           <a
             href={PHONE_CLOUD_ACTUATOR_URL}
             target="_blank"

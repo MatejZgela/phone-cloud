@@ -7,7 +7,9 @@ node_modules/
 pings.db
 pings.db-shm
 pings.db-wal
-public/
+/public/
+# Ignored until replacement CV PDF without personal phone number is ready
+frontend/public/MatejZgela_CV.pdf
 frontend/node_modules/
 frontend/dist/
 personal-info/

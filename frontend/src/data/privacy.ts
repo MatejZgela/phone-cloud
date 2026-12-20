@@ -18,7 +18,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   {
     id: "tier-1",
     title: "Tier 1 (Essential & Cookieless — Legitimate Interest, Art. 6(1)(f))",
-    body: "Main page loads log Cloudflare country/city/region/timezone headers, referrer/UTM tags, device type, and a daily-salted SHA-256 hash into SQLite on the Mi 9T. Raw IP addresses are never stored. Error monitoring via Sentry runs without PII or Session Replay.",
+    body: "Main page loads log Cloudflare country/city/region/timezone headers, referrer/UTM tags, device type, and a daily-salted SHA-256 pseudonymous hash into SQLite on the Mi 9T for data-minimized aggregate traffic insights. Raw IP addresses are never stored. Error monitoring via Sentry runs without PII or Session Replay.",
   },
   {
     id: "tier-2",
@@ -28,7 +28,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   {
     id: "ping-inputs",
     title: "Desk Ping Actuator Inputs",
-    body: "Optional sender (max 40 chars) and note (max 120 chars) fields submitted via Ping Desk are stored in SQLite on the Mi 9T and forwarded to Matej's private Telegram bot to deliver the notification.",
+    body: "Optional sender (max 40 chars) and note (max 120 chars) fields submitted via Ping Desk are stored in SQLite on the Mi 9T and forwarded to Matej's private Telegram bot to deliver the notification. Visitor-submitted text fields (sender, note, and ack reply) are automatically scrubbed from SQLite after 90 days, keeping only the anonymous actuation counter.",
   },
   {
     id: "processors",
@@ -38,7 +38,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   {
     id: "retention",
     title: "Retention & Withdrawal",
-    body: "Daily hashing salts are discarded after 24 hours; aggregate analytics records (visits, events) older than 90 days are automatically pruned. You can withdraw consent anytime below—clearing pc_vid and immediately stopping Session Replay.",
+    body: "Daily hashing salts rotate at UTC midnight and previous-day salts are immediately discarded. Analytics records (visits, events) older than 90 days are automatically deleted, and visitor-submitted ping text fields (sender, note, ack_reply) are scrubbed after 90 days. You can withdraw consent anytime below—clearing pc_vid and immediately stopping Session Replay.",
   },
 ];
 

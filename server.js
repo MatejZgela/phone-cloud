@@ -136,7 +136,7 @@ async function defaultTriggerPopupCamera(onStage) {
     ],
     { timeout: 10000 },
   );
-  onStage?.("MOTOR_UP", "Front camera active · holding 3500ms");
+  onStage?.("MOTOR_UP", "Camera intent dispatched · holding 3500ms");
   await new Promise((resolve) => setTimeout(resolve, 3500));
   await execFileAsync(
     "am",
@@ -149,7 +149,7 @@ async function defaultTriggerPopupCamera(onStage) {
     ],
     { timeout: 10000 },
   );
-  onStage?.("HOME_RETURN", "am start HOME · stepper motor retracting");
+  onStage?.("HOME_RETURN", "am start HOME dispatched · returning to launcher");
 }
 
 async function sendTelegramMessage(token, chatId, text, extraBody = {}) {
@@ -342,6 +342,7 @@ export function createApp(options = {}) {
   let pollerRetryTimer = null;
 
   function getClientIp(req) {
+    // Safe to trust CF-Connecting-IP solely because Express binds strictly to 127.0.0.1 behind Cloudflare Tunnel.
     const cfIp = req.get("cf-connecting-ip");
     const first = typeof cfIp === "string" ? cfIp.split(",")[0]?.trim() : "";
     return first || req.ip || req.socket?.remoteAddress || "unknown";
@@ -551,6 +552,7 @@ export function createApp(options = {}) {
       dayKey,
       salt,
     );
+    db.prepare("DELETE FROM daily_salts WHERE day < ?").run(dayKey);
     const row = db
       .prepare("SELECT salt FROM daily_salts WHERE day = ?")
       .get(dayKey);
@@ -576,12 +578,21 @@ export function createApp(options = {}) {
     const eRes = db
       .prepare("DELETE FROM events WHERE created_at < datetime('now', ?)")
       .run(modifier);
+    const pRes = db
+      .prepare(
+        `UPDATE pings
+         SET sender = NULL, note = NULL, ack_reply = NULL
+         WHERE created_at < datetime('now', ?)
+           AND (sender IS NOT NULL OR note IS NOT NULL OR ack_reply IS NOT NULL)`,
+      )
+      .run(modifier);
     const sRes = db
-      .prepare("DELETE FROM daily_salts WHERE day < date('now', '-1 day')")
+      .prepare("DELETE FROM daily_salts WHERE day < date('now')")
       .run();
     return {
       deletedVisits: Number(vRes.changes || 0),
       deletedEvents: Number(eRes.changes || 0),
+      scrubbedPings: Number(pRes.changes || 0),
       deletedSalts: Number(sRes.changes || 0),
     };
   }
@@ -813,6 +824,28 @@ export function createApp(options = {}) {
     return next();
   });
 
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    );
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+    );
+    if (isHttpsRequest(req)) {
+      res.setHeader(
+        "Strict-Transport-Security",
+        "max-age=31536000; includeSubDomains",
+      );
+    }
+    return next();
+  });
+
   // Tier 1 anonymous logging on main page loads BEFORE static middleware
   app.get(["/", "/index.html"], (req, res, next) => {
     recordTier1Visit(req);
@@ -972,9 +1005,21 @@ export function createApp(options = {}) {
 
   const PING_ID_RE = /^[a-z0-9_-]{6,32}$/i;
 
+  function checkCameraCooldown(_req, res, next) {
+    const waitMs = lastTriggerAt + cooldownMs - Date.now();
+    if (cameraBusy || waitMs > 0) {
+      return res.status(429).json({
+        error: "Hardware motor cooling down",
+        retryAfterSec: Math.max(1, Math.ceil(waitMs / 1000)),
+      });
+    }
+    return next();
+  }
+
   app.post(
     "/api/ping-desk",
     express.json({ limit: "8kb" }),
+    checkCameraCooldown,
     pingLimiter,
     async (req, res) => {
       const now = Date.now();
@@ -1026,10 +1071,10 @@ export function createApp(options = {}) {
         }
         await triggerCamera((stage, detail) => emitTrace(stage, detail));
         if (!seenStages.has("MOTOR_UP")) {
-          emitTrace("MOTOR_UP", "Front camera active · holding 3500ms");
+          emitTrace("MOTOR_UP", "Camera intent dispatched · holding 3500ms");
         }
         if (!seenStages.has("HOME_RETURN")) {
-          emitTrace("HOME_RETURN", "am start HOME · stepper motor retracting");
+          emitTrace("HOME_RETURN", "am start HOME dispatched · returning to launcher");
         }
 
         db.prepare(
@@ -1082,14 +1127,10 @@ export function createApp(options = {}) {
           trace,
         });
       } catch (err) {
-        emitTrace(
-          "ERROR",
-          sanitizeText(err?.message, 120) || "Hardware trigger failed",
-          "error",
-        );
-        return res
-          .status(500)
-          .json({ error: "Hardware trigger failed", detail: err.message });
+        console.error("Camera trigger failed:", err);
+        Sentry.captureException(err);
+        emitTrace("ERROR", "Hardware trigger failed", "error");
+        return res.status(500).json({ error: "Hardware trigger failed" });
       } finally {
         cameraBusy = false;
         cameraPhase = "idle";

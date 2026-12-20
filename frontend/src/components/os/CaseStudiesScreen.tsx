@@ -70,9 +70,16 @@ export function CaseStudiesScreen() {
 
         {isExpanded ? (
           <div className="space-y-2 border-t border-[var(--border-hairline)] px-3 py-2.5 text-[11px] leading-relaxed">
-            <p className="font-mono text-[9.5px] uppercase tracking-wider text-emerald-400">
-              {project.category}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono text-[9.5px] uppercase tracking-wider text-emerald-400">
+                {project.category}
+              </p>
+              {project.roleScope ? (
+                <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[8.5px] text-[var(--text-muted)]">
+                  {project.roleScope}
+                </span>
+              ) : null}
+            </div>
             <p className="text-[var(--text-secondary)]">{project.tagline}</p>
 
             {project.diagram ? <ProjectDiagram diagram={project.diagram} /> : null}
@@ -139,9 +146,19 @@ export function CaseStudiesScreen() {
                 ) : null}
               </div>
             ) : project.accessNote ? (
-              <p className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1.5 font-mono text-[9.5px] leading-snug text-[var(--text-muted)]">
-                {project.accessNote}
-              </p>
+              <div className="space-y-2 rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2">
+                <p className="font-mono text-[9.5px] leading-snug text-[var(--text-muted)]">
+                  {project.accessNote}
+                </p>
+                <a
+                  href={`mailto:mat.zgela@gmail.com?subject=${encodeURIComponent(`Architecture walkthrough request: ${project.name}`)}`}
+                  onClick={() => trackEvent("external_link", `walkthrough-${project.id}`)}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] text-emerald-300 transition-colors hover:border-emerald-400"
+                >
+                  <span>Request Walkthrough</span>
+                  <ArrowUpRightIcon className="h-3 w-3" />
+                </a>
+              </div>
             ) : null}
           </div>
         ) : null}

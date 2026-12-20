@@ -16,6 +16,7 @@ export interface ProjectCaseStudy {
   readonly id: string;
   readonly name: string;
   readonly year: string;
+  readonly roleScope?: string;
   readonly category: string;
   readonly tagline: string;
   readonly stack: readonly string[];
@@ -36,6 +37,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "phone-cloud",
     name: "Bare-Metal Phone Cloud",
     year: "2026",
+    roleScope: "Personal · Bare-Metal",
     category: "Live Hardware, Observability & Telemetry Platform",
     tagline:
       "Live portfolio hosted on a 2019 Xiaomi Mi 9T on my desk — letting recruiters inspect real-time hardware metrics and trigger physical feedback safely.",
@@ -66,9 +68,10 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "client-portal-ai",
     name: "Client Portal AI",
     year: "2026",
-    category: "AI-Assisted Onboarding & Zero-Knowledge Document SaaS",
+    roleScope: "Commercial · Solo",
+    category: "AI-Assisted Onboarding & Client-Side Encrypted Document SaaS",
     tagline:
-      "AI-assisted client onboarding and document collection for regulated teams — pairing dynamic Gemini prompt workflows for checklist matching with zero-knowledge browser encryption (~30 MB flat RAM).",
+      "AI-assisted client onboarding and document collection for regulated teams — pairing dynamic Gemini prompt workflows for checklist matching with client-side browser envelope encryption (server stores ciphertext only, ~30 MB flat RAM).",
     stack: [
       "Angular 22",
       "TypeScript",
@@ -84,7 +87,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
     diagram: {
-      title: "AI Onboarding & Zero-Knowledge Pipeline",
+      title: "AI Onboarding & Client-Side Encryption Pipeline",
       boundaryLabel: "Trust Boundary · Plaintext Stays Client-Side",
       nodes: [
         {
@@ -119,13 +122,14 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     tradeoffs: [
       "Derived master keys with 600k-iteration PBKDF2 and unwrapped RSA private keys as non-extractable (extractable: false) to neutralize XSS key exfiltration.",
       "Bound chunk order via GCM AAD, verified chunk counts against truncation, and validated binary magic bytes client-side while keeping browser RAM flat at ~30 MB on 5 GB+ files.",
-      "Kept dynamic Gemini prompt workflows on structured onboarding metadata while shelving unbounded chunked-document LLM analysis over token-abuse risk—authoring a Two-Tier ADR separating the Zero-Knowledge Vault from Connected Cloud/AI tiers.",
+      "Kept dynamic Gemini prompt workflows on structured onboarding metadata while shelving unbounded chunked-document LLM analysis over token-abuse risk—authoring a Two-Tier ADR separating the Client-Encrypted Vault from Connected Cloud/AI tiers.",
     ],
   },
   {
     id: "crewsignum",
     name: "CrewSignum",
     year: "2026",
+    roleScope: "Commercial · Solo",
     category: "Offline-First Field Workforce & Geospatial Platform",
     tagline:
       "Field and construction crews clock in reliably without cell signal, syncing shifts automatically while cutting database RLS latency from >800ms to <15ms.",
@@ -182,6 +186,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "protaxi-pula",
     name: "ProTaxi Pula",
     year: "2026",
+    roleScope: "Client · Commercial",
     category: "Zero-React Static Editorial & Quote Funnel",
     tagline:
       "Fast mobile booking site for a local transport business — loads in <1s LCP with 7.65 KB gz JS and 0 automated WCAG 2.2 AA violations (axe-core/Playwright).",
@@ -211,7 +216,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "istria-villa-sentinel",
     name: "Istria Villa Sentinel",
     year: "2026",
-    category: "Zero-PII Mobile Stewardship, IoT & Fiscal Platform",
+    roleScope: "Commercial · Solo",
+    category: "Local-First PII-Isolated Stewardship, IoT & Fiscal Platform",
     tagline:
       "Protects luxury vacation homes with tamper-evident insurance inspections and IoT alerts — keeping owner addresses and gate codes strictly off the cloud.",
     stack: [
@@ -229,8 +235,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
     diagram: {
-      title: "Split-Brain Zero-PII Architecture",
-      boundaryLabel: "PII Firewall · Zero Raw GPS in Cloud",
+      title: "Split-Brain PII-Isolated Architecture",
+      boundaryLabel: "Outbound PII Guard · Local Vault Only",
       nodes: [
         {
           label: "FaceID Local SQLite PII Vault",
@@ -257,9 +263,9 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     problem:
       "Unoccupied €1M–€3M villas risk six-figure water/storm insurance denials without verifiable 7–14 day inspections, while storing owner addresses and gate codes in the cloud creates a burglary breach target.",
     architecture:
-      "Split-brain topology isolates owner PII and raw GPS inside a FaceID-gated local expo-sqlite vault behind a recursive Zod outbound firewall, sending only anonymous KEY-014 tokens, <1ms Haversine gate locks (<=35m), SHA-256 watermarked live photos, RFC 3161 timestamps, and Shelly 5-min breaker heartbeats to the cloud.",
+      "Split-brain topology isolates owner PII and raw GPS inside a FaceID-gated local expo-sqlite vault behind a recursive Zod outbound PII guard, sending only anonymous KEY-014 tokens, <1ms Haversine gate locks (<=35m), SHA-256 watermarked live photos, RFC 3161 timestamps, and Shelly 5-min breaker heartbeats to the cloud.",
     tradeoffs: [
-      "Enforced a runtime Zod PII/coordinate regex firewall that throws HTTP 422 before any forbidden field or Istria coordinate can leave the device.",
+      "Enforced a runtime Zod outbound PII/coordinate guard that throws HTTP 422 before matching forbidden fields or Istria coordinate patterns leave the device.",
       "Eliminated base64 multi-photo bloat across 15 mandatory slots using scoped disk URIs, cutting mobile heap usage from >120 MB to <18 MB.",
       "Generated European EPC SEPA QR and Croatian HUB3 PDF417 barcodes locally (<15ms) alongside Art. 90 ZPDV €60k VAT ceiling tracking (18/18 Jest tests).",
     ],
@@ -268,6 +274,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "mandrac-pos",
     name: "Mandrač Loyalty & POS Companion",
     year: "2026",
+    roleScope: "Commercial · Solo",
     category: "Hospitality POS & Pure-TypeScript Crypto Engine",
     tagline:
       "Multi-location hospitality loyalty app preventing staff fraud and rounding drift — built in strict TypeScript with just 4 runtime dependencies.",
@@ -323,6 +330,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "motolog",
     name: "MotoLog",
     year: "2026",
+    roleScope: "Open-Source · Solo",
     category: "Offline-First Cross-Platform Maintenance Tracker",
     tagline:
       "Open-source garage app for tracking vehicle maintenance offline — eliminated UI freezes and cut photo/backup memory footprint by >85–90%.",
@@ -350,6 +358,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "marsonia",
     name: "Marsonia d.o.o.",
     year: "2026",
+    roleScope: "Client · Commercial",
     category: "Commercial Web Architecture & Asset Pipeline",
     tagline:
       "Commercial construction showcase shipping <70 KB gz JS with automated 40+ image galleries and a reliable serverless quote form.",
@@ -375,6 +384,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "excel-factorial-row",
     name: "Excel Factorial Row",
     year: "2026",
+    roleScope: "Open-Source · Solo",
     category: "Office.js Shared Runtime & Web Worker Engine",
     tagline:
       "Open-source Excel add-in overcoming Excel's 170! overflow limit to spill exact factorials up to 500! (1,135 digits) without blocking the UI.",

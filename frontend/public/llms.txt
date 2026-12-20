@@ -1,0 +1,45 @@
+# Matej Žgela — Senior Frontend & Full-Stack Software Engineer
+
+> TypeScript · Angular · React · Node.js · React Native
+> Self-hosted bare-metal portfolio served live over HTTPS via Cloudflare Tunnel from an unrooted 2019 Xiaomi Mi 9T (Snapdragon 730, Android 17 custom Pixel ROM, Termux, Node 22, SQLite) on Matej's desk in Pula, Croatia.
+
+- **Canonical URL:** https://matejzgela.from.hr/
+- **CV (PDF):** https://matejzgela.from.hr/MatejZgela_CV.pdf
+- **Location & Availability:** Pula, Croatia (CET) · EU, UK, US & Global Remote · Croatia Hybrid/Remote · Direct, EoR, or B2B Contract
+- **Languages:** Croatian (Native) · English (C2)
+- **Email:** mat.zgela@gmail.com
+- **GitHub:** https://github.com/MatejZgela
+- **LinkedIn:** https://www.linkedin.com/in/matej-zgela/
+- **Phone Cloud Repository:** https://github.com/MatejZgela/phone-cloud
+
+## Experience Summary
+
+- **Cognism (Apr 2022 – May 2026) — Software Engineer (Frontend Architecture):** Led technical design and delivery of 10+ core features in the B2B Prospector App across distributed micro-frontends (~25% lower rendering overhead, Chrome/Angular DevTools profiling on data-heavy views). Drove two consecutive UI library migrations (`ng-zorro` → Kendo UI → PrimeNG) with 25+ reusable components (~30% fewer post-release UI/styling tickets tracked in QA). Migrated ~70% of core legacy NgModules to standalone components with Angular Signals + RxJS (~20% fewer change-detection cycles, Angular DevTools profiling). Mentored 4–5 engineers across 3+ cross-functional squads (150+ PRs/year, ~30% fewer follow-up PR revision rounds).
+- **In2 Group (2021 – 2022) — Quality Assurance Engineer:** Built 100+ automated regression and performance test cases for the IBIS hospital information system (-40% manual regression, -25% release cycle time) and integrated CI/CD quality gates.
+- **Algebra University (Invited) — Guest Frontend Lecturer:** Taught Frontend Development covering modern component architecture, strict TypeScript modeling, and pragmatic testing.
+- **Juraj Dobrila University, Pula — MSc in Computer Science:** Graduate studies in algorithms, spatial indexing, cryptography, and systems engineering.
+
+## Bare-Metal Phone Cloud Architecture
+
+- **Ingress:** Cloudflare Zero Trust Tunnel (`--protocol http2`) terminates TLS with zero open router ports and forwards unbuffered SSE frames + Cloudflare geolocation headers to loopback Express.
+- **Runtime & Process Supervision:** Express + Node 22 (`node --import ./instrument.js server.js`) + `node:sqlite` (WAL mode) supervised by `termux-services` (`runit`) because PM2 crash-loops on Android 17 `/proc/uptime` restrictions.
+- **Live Telemetry & Physical Actuator:** `GET /api/telemetry` streams CPU load, RAM, battery percentage (80% charge cap for Li-ion longevity), battery temperature, and ping state every 2.5s (guarded by global and per-IP SSE connection caps). `POST /api/ping-desk` actuates the Mi 9T motorized front pop-up camera via argument-safe `execFile("am", ...)` (3500ms hold -> HOME return) guarded by a 60s global mutex/cooldown (evaluated before the per-IP rate limiter) and 2 req / 15m per-IP rate limit keyed on `CF-Connecting-IP`, plus Telegram Bot #1 quick-replies. Trace stages reflect server-side OS intent execution timing rather than hardware sensor feedback.
+- **Privacy Boundary:** Front lens is physically covered and system mic is blocked OS-wide by design; transparency comes from the live server-side OS intent execution trace, open `server.js` source, and optional Telegram desk replies. Privacy-minimized two-tier analytics: cookieless daily-salted SHA-256 pseudonymous Tier 1 hashes (previous-day salts discarded at UTC rollover, no raw IPs); strictly opt-in `pc_vid` cookie + Sentry Replay Tier 2; `visits`/`events` older than 90 days are deleted, and visitor-submitted `pings` text fields (`sender`, `note`, `ack_reply`) are scrubbed after 90 days.
+- **Availability & Failover:** Intentional single-node home lab primary (no multi-region HA cluster); `runit` auto-restarts crashed processes locally, and an optional Cloudflare Worker static edge failover mirror (implemented and tested in `edge-failover/worker.js`, ready for edge deployment) can keep the portfolio and CV reachable if residential fiber or hardware goes offline, while GitHub and LinkedIn remain independent.
+
+> Note on timeline: The independent, commercial, and open-source projects below have been actively built throughout 2026 alongside and following Matej's tenure at Cognism (Apr 2022 – May 2026).
+
+## Flagship Case Studies (4)
+
+1. **Bare-Metal Phone Cloud (2026 · Personal / Bare-Metal):** Live portfolio hosted on a 2019 Xiaomi Mi 9T on my desk — letting recruiters inspect real-time SSE telemetry and trigger physical camera feedback safely within a `<200 KB` gz initial JS budget. Stack: React 19, TypeScript, Zustand, Node 22, Express, `node:sqlite`, Sentry, Cloudflare Tunnel (https://github.com/MatejZgela/phone-cloud).
+2. **Client Portal AI (2026 · Commercial / Solo):** AI-assisted client onboarding and document collection for regulated teams — pairing dynamic Gemini prompt workflows for structured checklist matching with client-side Web Worker RSA-OAEP 4096 + 10 MB chunked AES-256-GCM envelope encryption (server stores ciphertext only, ~30 MB flat browser RAM, 600k PBKDF2, non-extractable RSA keys, magic-byte & truncation checks, Two-Tier ADR separating Client-Encrypted Vault from Connected Cloud/AI tiers). Stack: Angular 22, TypeScript, RxJS, WebCrypto, Web Workers, Python/FastAPI, PostgreSQL, Google Drive API, Gemini API. (Private / commercial — walkthrough on request)
+3. **CrewSignum (2026 · Commercial / Solo):** Field and construction crews clock in reliably without cell signal, syncing shifts automatically via `expo-sqlite` write-ahead queue and on-device Ray-Casting geofencing while cutting PostGIS `SECURITY DEFINER` RLS latency from `>800ms` to `<15ms`. Stack: React Native 0.81, Expo SDK 54, TypeScript, Angular, Zustand, `expo-sqlite`, PostgreSQL/PostGIS, Sentry. (Private / commercial — walkthrough on request)
+4. **ProTaxi Pula (2026 · Client / Commercial):** Fast mobile booking site shipping 7.65 KB gz initial JS (972ms LCP, 0.0135 CLS) with strict CSP and 0 automated WCAG 2.2 AA violations (axe-core/Playwright). Stack: Astro 5, TypeScript, Tailwind CSS v4, WAAPI, Zod, Vitest, Playwright (https://taxi-pula.eu).
+
+## Additional Selected Projects (5)
+
+5. **Istria Villa Sentinel (2026 · Commercial / Solo):** Protects luxury vacation homes with tamper-evident insurance inspections and IoT alerts — keeping owner PII and raw GPS inside a FaceID-gated local SQLite vault behind an enforced Zod outbound PII guard (`<1ms` Haversine gate locks, `<18 MB` heap, EPC SEPA / HUB3 barcodes). Stack: React Native (Fabric), Expo SDK 58, React 19, TypeScript, Node.js, `expo-sqlite`, TanStack Query, Zod, Jest. (Private / commercial — walkthrough on request)
+6. **Mandrač Loyalty & POS Companion (2026 · Commercial / Solo):** Multi-location hospitality loyalty app preventing staff fraud and rounding drift in 10,611 LOC strict TS (4 runtime deps, scratch ISO/IEC 18004 QR encoder, integer-cents engine, 41/41 Vitest tests). Stack: React 19, TypeScript, Node 22, `node:sqlite`, Tailwind CSS v4, Zod, Vitest. (Private / commercial — walkthrough on request)
+7. **MotoLog (2026 · Open-Source / Solo):** Open-source garage app for tracking vehicle maintenance offline — eliminated UI freezes and cut photo/backup memory footprint by >85–90% via indexed `expo-sqlite`, 800px/70% JPEG pipeline, orphan-image GC, and binary JSZip backups (https://github.com/MatejZgela/MotoLog).
+8. **Marsonia d.o.o. (2026 · Client / Commercial):** Commercial construction showcase shipping `<70 KB` gz JS with automated 40+ image masonry gallery (`import.meta.glob`), zero-dependency lightbox, and reliable serverless quote form (https://marsonia.hr/).
+9. **Excel Factorial Row (2026 · Open-Source / Solo):** Open-source Office.js dynamic-array Excel add-in overcoming Excel's 170! overflow limit to spill exact factorials 0!–500! (up to 1,135 digits) via Dedicated Web Worker BigInt prefix cache (74/74 Vitest tests) (https://github.com/MatejZgela/excel-factorial-addin).
