@@ -33,6 +33,7 @@ export interface ProfileHighlight {
 export interface ProfileData {
   readonly name: string;
   readonly role: string;
+  readonly primaryStack: string;
   readonly location: string;
   readonly availabilityLabel: string;
   readonly summary: string;
@@ -88,6 +89,7 @@ export interface HardwareHardeningItem {
 export const PROFILE: ProfileData = {
   name: "Matej Žgela",
   role: "Senior Frontend & Full-Stack Software Engineer",
+  primaryStack: "TypeScript · Angular · React · Node.js · React Native",
   location: "Pula, Croatia",
   availabilityLabel:
     "Pula, HR (CET) · EU, UK, US & Global Remote · Croatia Hybrid/Remote · Direct / EoR / B2B",
@@ -200,10 +202,10 @@ export const EXPERIENCE: readonly ExperienceItem[] = [
       { label: "Angular Signals", value: "~70% Core" },
     ],
     outcomes: [
-      "Led technical design and delivery of 10+ core Prospector App features across micro-frontends, reducing page-level rendering overhead by ~25%.",
-      "Drove two consecutive UI-layer migrations (ng-zorro to Kendo UI, then to PrimeNG), building 25+ reusable components that cut UI regressions and styling defects by ~30%.",
-      "Migrated ~70% of core legacy NgModules to standalone components with Angular Signals alongside RxJS, cutting boilerplate and change-detection cycles by ~20%.",
-      "Mentored 4–5 engineers through architecture-focused reviews (150+ PRs/year), reducing recurring review rework by ~30% across 3+ cross-functional squads.",
+      "Led technical design and delivery of 10+ core Prospector App features across micro-frontends, reducing page-level rendering overhead by ~25% (Chrome/Angular DevTools profiling on data-heavy views).",
+      "Drove two consecutive UI-layer migrations (ng-zorro to Kendo UI, then to PrimeNG), building 25+ reusable components that cut UI regressions and styling defects by ~30% (fewer post-release UI/styling tickets tracked in QA).",
+      "Migrated ~70% of core legacy NgModules to standalone components with Angular Signals alongside RxJS, cutting boilerplate and change-detection cycles by ~20% (Angular DevTools profiling during standalone + Signals migration).",
+      "Mentored 4–5 engineers across 3+ cross-functional squads via architecture-focused reviews (150+ PRs/year), reducing recurring review rework by ~30% (fewer follow-up PR revision rounds).",
     ],
   },
   {
@@ -265,9 +267,9 @@ export const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     id: "tunnel",
     step: "01",
     title: "Cloudflare Tunnel",
-    subtitle: "Zero-open-port TLS ingress · mi9t-pula",
+    subtitle: "Zero-open-port TLS ingress · HTTP/2 + edge failover",
     detail:
-      "Terminates HTTPS on residential fiber via cloudflared (--protocol http2) without router port-forwarding, forwarding unbuffered SSE frames and Cloudflare geolocation headers to localhost.",
+      "Terminates HTTPS on residential fiber via cloudflared (--protocol http2) without router port-forwarding, forwarding unbuffered SSE frames and Cloudflare geolocation headers to localhost. Backed by an edge failover Worker (edge-failover/worker.js) that serves a static portfolio/CV snapshot only if the Mi 9T origin goes offline.",
     sourceFile: "server.js",
     sourceUrl: PHONE_CLOUD_ACTUATOR_URL,
   },
@@ -285,7 +287,7 @@ export const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     id: "node",
     step: "03",
     title: "Node 22 / node:sqlite",
-    subtitle: "127.0.0.1:3000 · WAL · 90d TTL",
+    subtitle: "Loopback Express · WAL · 90d TTL",
     detail:
       "Express binds strictly to loopback, serves ./public (<200 KB gz JS), logs daily-salted SHA-256 Tier-1 visits into WAL-mode pings.db with 90-day auto-pruning, and streams SSE telemetry every 2.5s.",
     sourceFile: "server.js",
@@ -362,7 +364,7 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
     constraint:
       "A single desk-hosted phone over residential fiber has no multi-region HA cluster—power loss, ISP outages, or thermal reboots take the live node offline.",
     decision:
-      "Embrace single-node honesty rather than faking cloud HA: Cloudflare surfaces an origin error if home fiber drops, runit auto-restarts crashed processes locally, and GitHub, LinkedIn, and CV mirrors remain independently reachable.",
+      "Embrace single-node honesty rather than faking cloud HA: runit auto-restarts crashed processes locally, and a Cloudflare Worker static edge failover mirror keeps the portfolio and CV reachable with a calm failover banner if residential fiber or hardware goes offline.",
   },
 ];
 
@@ -388,7 +390,7 @@ export const HARDWARE_HARDENING: readonly HardwareHardeningItem[] = [
   {
     id: "ssh-deploy",
     label: "SSH Operations",
-    value: "Ed25519 · Port 8022",
+    value: "Ed25519 Key-Only",
     tone: "neutral",
   },
   {

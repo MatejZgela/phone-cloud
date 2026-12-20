@@ -59,6 +59,7 @@ export function HomeScreen() {
   const consent = useConsentStore((s) => s.consent);
 
   const status = useTelemetryStore((s) => s.status);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const data = useTelemetryStore((s) => s.data);
   const loadHistory = useTelemetryStore((s) => s.loadHistory);
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
@@ -73,38 +74,46 @@ export function HomeScreen() {
   const uptimeText = data ? formatUptime(data.uptimeSec) : "—";
   const batteryText = data ? `${formatBatteryPct(data.batteryPct)} CAP` : "80% CAP";
 
-  const liveBadgeText =
-    status === "live"
+  const liveBadgeText = failoverMode
+    ? "FAILOVER"
+    : status === "live"
       ? "LIVE"
       : status === "offline"
         ? "OFFLINE"
         : "SYNC";
-  const liveBadgeDot =
-    status === "live"
+  const liveBadgeDot = failoverMode
+    ? "bg-amber-500"
+    : status === "live"
       ? "bg-emerald-500 animate-pulse"
       : status === "offline"
         ? "bg-rose-500"
         : "bg-amber-500";
-  const liveBadgeColor =
-    status === "live"
+  const liveBadgeColor = failoverMode
+    ? "text-amber-400"
+    : status === "live"
       ? "text-emerald-400"
       : status === "offline"
         ? "text-rose-400"
         : "text-amber-400";
 
   const isCameraMoving =
-    hardwareCameraPhase === "intent_sent" || hardwareCameraPhase === "motor_up";
-  const actuatorTag = isCameraMoving
-    ? "[LIVE]"
-    : cooldownDisplaySec > 0
-      ? `[${formatCooldown(cooldownDisplaySec)}]`
-      : "[READY]";
+    !failoverMode &&
+    (hardwareCameraPhase === "intent_sent" || hardwareCameraPhase === "motor_up");
+  const actuatorTag = failoverMode
+    ? "[PAUSED]"
+    : isCameraMoving
+      ? "[LIVE]"
+      : cooldownDisplaySec > 0
+        ? `[${formatCooldown(cooldownDisplaySec)}]`
+        : "[READY]";
 
-  const actuatorTagClass = isCameraMoving
-    ? "border-rose-500/45 bg-rose-500/15 text-rose-300"
-    : cooldownDisplaySec > 0
-      ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
-      : "border-amber-500/45 bg-amber-500/15 text-amber-300 shadow-[0_0_10px_rgba(217,147,53,0.18)]";
+  const actuatorTagClass = failoverMode
+    ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
+    : isCameraMoving
+      ? "border-rose-500/45 bg-rose-500/15 text-rose-300"
+      : cooldownDisplaySec > 0
+        ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
+        : "border-amber-500/45 bg-amber-500/15 text-amber-300 shadow-[0_0_10px_rgba(217,147,53,0.18)]";
 
   return (
     <div className="flex h-full w-full flex-col justify-between gap-2 overflow-hidden px-3 py-2">
@@ -126,6 +135,9 @@ export function HomeScreen() {
           </div>
           <p className="text-[11px] font-medium text-[var(--text-secondary)]">
             {PROFILE.role}
+          </p>
+          <p className="mt-0.5 truncate font-mono text-[8.5px] text-[var(--text-muted)]">
+            {PROFILE.primaryStack}
           </p>
           <p className="mt-0.5 truncate font-mono text-[9px] text-emerald-400/90">
             EU/UK/US Global Remote · HR Hybrid · Direct / EoR / B2B

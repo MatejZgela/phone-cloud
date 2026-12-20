@@ -1,4 +1,5 @@
 import { captureUnexpectedError } from "../instrument";
+import { isEdgeFailoverMode } from "../lib/failover";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
 import {
   isPingAckEvent,
@@ -92,6 +93,13 @@ function scheduleReconnect(): void {
 
 function connectStream(): void {
   if (activeSubscribers <= 0 || source !== null) return;
+
+  if (isEdgeFailoverMode()) {
+    const failoverStore = useTelemetryStore.getState();
+    failoverStore.setFailoverMode(true);
+    failoverStore.setStatus("offline");
+    return;
+  }
 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     useTelemetryStore.getState().setStatus("offline");

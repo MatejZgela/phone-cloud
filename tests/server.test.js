@@ -605,4 +605,298 @@ describe("Phone Cloud Backend", () => {
     assert.equal(adminApiRes.status, 200);
     assert.equal(adminApiRes.headers["x-robots-tag"], "noindex, nofollow");
   });
+
+  it("omits the X-Powered-By header on responses", async () => {
+    const res = await inject(ctx.app, { method: "GET", url: "/" });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers["x-powered-by"], undefined);
+  });
+
+  it("redirects www host permanently to the canonical apex host without logging duplicate visits", async () => {
+    const homeRedirect = await inject(ctx.app, {
+      method: "GET",
+      url: "/?ref=linkedin",
+      headers: { Host: "www.matejzgela.from.hr" },
+    });
+    assert.equal(homeRedirect.status, 301);
+    assert.equal(
+      homeRedirect.headers.location,
+      "https://matejzgela.from.hr/?ref=linkedin",
+    );
+    assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM visits").get().c, 0);
+
+    const llmsRedirect = await inject(ctx.app, {
+      method: "GET",
+      url: "/llms.txt",
+      headers: { Host: "WWW.MATEJZGELA.FROM.HR:443" },
+    });
+    assert.equal(llmsRedirect.status, 301);
+    assert.equal(
+      llmsRedirect.headers.location,
+      "https://matejzgela.from.hr/llms.txt",
+    );
+
+    const openRedirectGuard = await inject(ctx.app, {
+      method: "GET",
+      url: "//evil.com",
+      headers: { Host: "www.matejzgela.from.hr" },
+    });
+    assert.equal(openRedirectGuard.status, 301);
+    assert.equal(openRedirectGuard.headers.location, "https://matejzgela.from.hr/");
+
+    const postRedirect = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/consent",
+      headers: {
+        Host: "www.matejzgela.from.hr",
+        "Content-Type": "application/json",
+      },
+      body: { consent: "declined" },
+    });
+    assert.equal(postRedirect.status, 308);
+    assert.equal(
+      postRedirect.headers.location,
+      "https://matejzgela.from.hr/api/consent",
+    );
+  });
+
+  it("classifies AI fetchers without 'bot' in user-agent as bot while keeping desktop browsers as desktop", async () => {
+    const aiAgents = [
+      "ChatGPT-User/1.0",
+      "Claude-User/1.0",
+      "Perplexity-User/1.0",
+      "Google-Extended",
+    ];
+    for (const ua of aiAgents) {
+      const res = await inject(ctx.app, {
+        method: "GET",
+        url: "/",
+        headers: { "user-agent": ua },
+      });
+      assert.equal(res.status, 200);
+    }
+
+    const desktopRes = await inject(ctx.app, {
+      method: "GET",
+      url: "/",
+      headers: {
+        "user-agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
+    });
+    assert.equal(desktopRes.status, 200);
+
+    const rows = ctx.db
+      .prepare("SELECT device_type FROM visits ORDER BY id ASC")
+      .all()
+      .map((r) => r.device_type);
+    assert.deepEqual(rows, ["bot", "bot", "bot", "bot", "desktop"]);
+  });
+
+  it("enforces global SSE capacity limit and releases slots on client close", async () => {
+    const capCtx = setupTestApp({ maxSseClients: 2, maxSsePerIp: 4 });
+
+    const openSse = (ip = "203.0.113.10") => {
+      const socket = new PassThrough();
+      socket.remoteAddress = "127.0.0.1";
+      const req = new http.IncomingMessage(socket);
+      req.method = "GET";
+      req.url = "/api/telemetry";
+      req.headers = { host: "127.0.0.1:3000", "cf-connecting-ip": ip };
+      req.push(null);
+
+      const res = new http.ServerResponse(req);
+      let ended = false;
+      const chunks = [];
+      const origWrite = res.write.bind(res);
+      const origEnd = res.end.bind(res);
+      res.write = (chunk, encoding, cb) => {
+        if (chunk) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+        }
+        return origWrite(chunk, encoding, cb);
+      };
+      res.end = (chunk, encoding, cb) => {
+        if (chunk) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+        }
+        ended = true;
+        return origEnd(chunk, encoding, cb);
+      };
+
+      capCtx.app(req, res);
+      return { req, res, chunks, isEnded: () => ended };
+    };
+
+    const c1 = openSse("203.0.113.1");
+    const c2 = openSse("203.0.113.2");
+    await new Promise((resolve) => setTimeout(resolve, 15));
+
+    try {
+      const c3 = openSse("203.0.113.3");
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      assert.equal(c3.res.statusCode, 503);
+      assert.equal(c3.isEnded(), true);
+      assert.match(c3.chunks.join(""), /capacity reached/i);
+
+      c1.req.emit("close");
+      c1.res.end();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const c4 = openSse("203.0.113.4");
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      assert.equal(c4.res.statusCode, 200);
+      c4.req.emit("close");
+      c4.res.end();
+    } finally {
+      c1.req.emit("close");
+      c1.res.end();
+      c2.req.emit("close");
+      c2.res.end();
+      capCtx.stop();
+    }
+  });
+
+  it("enforces per-IP SSE connection limit keyed on CF-Connecting-IP", async () => {
+    const ipCtx = setupTestApp({ maxSseClients: 10, maxSsePerIp: 2 });
+
+    const openSse = (ip) => {
+      const socket = new PassThrough();
+      socket.remoteAddress = "127.0.0.1";
+      const req = new http.IncomingMessage(socket);
+      req.method = "GET";
+      req.url = "/api/telemetry";
+      req.headers = { host: "127.0.0.1:3000", "cf-connecting-ip": ip };
+      req.push(null);
+
+      const res = new http.ServerResponse(req);
+      const chunks = [];
+      const origWrite = res.write.bind(res);
+      const origEnd = res.end.bind(res);
+      res.write = (chunk, encoding, cb) => {
+        if (chunk) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+        }
+        return origWrite(chunk, encoding, cb);
+      };
+      res.end = (chunk, encoding, cb) => {
+        if (chunk) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+        }
+        return origEnd(chunk, encoding, cb);
+      };
+
+      ipCtx.app(req, res);
+      return { req, res, chunks };
+    };
+
+    const a1 = openSse("198.51.100.1");
+    const a2 = openSse("198.51.100.1");
+    await new Promise((resolve) => setTimeout(resolve, 15));
+
+    try {
+      const a3 = openSse("198.51.100.1");
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      assert.equal(a3.res.statusCode, 429);
+      assert.match(a3.chunks.join(""), /too many concurrent telemetry streams/i);
+
+      const b1 = openSse("198.51.100.2");
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      assert.equal(b1.res.statusCode, 200);
+      b1.req.emit("close");
+      b1.res.end();
+    } finally {
+      a1.req.emit("close");
+      a1.res.end();
+      a2.req.emit("close");
+      a2.res.end();
+      ipCtx.stop();
+    }
+  });
+
+  it("keys visitor hashes and ping rate limits explicitly on CF-Connecting-IP", async () => {
+    const cfCtx = setupTestApp({ cooldownMs: 1, pingMaxPerWindow: 1 });
+    try {
+      await inject(cfCtx.app, {
+        method: "GET",
+        url: "/",
+        headers: { "CF-Connecting-IP": "198.51.100.10", "User-Agent": "TestBrowser/1.0" },
+      });
+      await inject(cfCtx.app, {
+        method: "GET",
+        url: "/",
+        headers: { "CF-Connecting-IP": "198.51.100.20", "User-Agent": "TestBrowser/1.0" },
+      });
+
+      const hashes = cfCtx.db
+        .prepare("SELECT visitor_hash FROM visits ORDER BY id ASC")
+        .all()
+        .map((r) => r.visitor_hash);
+      assert.equal(hashes.length, 2);
+      assert.notEqual(hashes[0], hashes[1]);
+
+      const pingA1 = await inject(cfCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.10" },
+        body: {},
+      });
+      assert.equal(pingA1.status, 200);
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const pingA2 = await inject(cfCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.10" },
+        body: {},
+      });
+      assert.equal(pingA2.status, 429);
+      assert.equal(pingA2.json().retryAfterSec, undefined);
+
+      const pingB1 = await inject(cfCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.20" },
+        body: {},
+      });
+      assert.equal(pingB1.status, 200);
+    } finally {
+      cfCtx.stop();
+    }
+  });
+
+  it("prunes daily_salts older than 1 day while keeping today's salt and recent visits/events", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    ctx.db
+      .prepare(
+        `INSERT INTO daily_salts (day, salt) VALUES
+         (date('now', '-2 days'), 'oldsalt'),
+         (?, 'todaysalt')`,
+      )
+      .run(today);
+    ctx.db
+      .prepare(
+        `INSERT INTO visits (created_at, path, visitor_hash) VALUES
+         (datetime('now', '-5 days'), '/', 'recentvisit')`,
+      )
+      .run();
+    ctx.db
+      .prepare(
+        `INSERT INTO events (created_at, visitor_id, visitor_hash, event_type, target) VALUES
+         (datetime('now', '-5 days'), '11111111-1111-4111-8111-111111111111', 'recentvisit', 'cv_download', 'cv')`,
+      )
+      .run();
+
+    const pruned = ctx.pruneAnalytics(90);
+    assert.equal(pruned.deletedSalts, 1);
+    assert.equal(pruned.deletedVisits, 0);
+    assert.equal(pruned.deletedEvents, 0);
+
+    const remainingSalts = ctx.db
+      .prepare("SELECT day FROM daily_salts")
+      .all()
+      .map((r) => r.day);
+    assert.deepEqual(remainingSalts, [today]);
+  });
 });

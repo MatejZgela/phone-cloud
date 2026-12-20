@@ -6,10 +6,12 @@ import { DownloadIcon } from "./Icons";
 
 export function WorkstationTopBar() {
   const status = useTelemetryStore((s) => s.status);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const openApp = useOsStore((s) => s.openApp);
 
-  const statusText =
-    status === "live"
+  const statusText = failoverMode
+    ? "EDGE FAILOVER · MI 9T OFFLINE"
+    : status === "live"
       ? "LIVE SSE TELEMETRY"
       : status === "offline"
         ? "SSE OFFLINE"
@@ -17,15 +19,17 @@ export function WorkstationTopBar() {
           ? "SSE RECONNECTING"
           : "SSE CONNECTING";
 
-  const dotClass =
-    status === "live"
+  const dotClass = failoverMode
+    ? "bg-amber-500"
+    : status === "live"
       ? "bg-emerald-500 animate-pulse"
       : status === "offline"
         ? "bg-rose-500"
         : "bg-amber-500 animate-pulse";
 
-  const textClass =
-    status === "live"
+  const textClass = failoverMode
+    ? "text-amber-400"
+    : status === "live"
       ? "text-emerald-400"
       : status === "offline"
         ? "text-rose-400"

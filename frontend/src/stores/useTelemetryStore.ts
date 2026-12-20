@@ -76,6 +76,7 @@ function toneFromTraceStatus(status: PingTraceStatus): TelemetryLogTone {
 
 interface TelemetryState {
   status: TelemetryConnectionStatus;
+  failoverMode: boolean;
   data: TelemetryPayload | null;
   lastUpdatedAt: number | null;
   reconnectAttempt: number;
@@ -88,6 +89,7 @@ interface TelemetryState {
   loadHistory: number[];
   eventLog: TelemetryLogEntry[];
   setStatus: (status: TelemetryConnectionStatus) => void;
+  setFailoverMode: (failoverMode: boolean) => void;
   setReconnectAttempt: (attempt: number) => void;
   applyTelemetry: (payload: TelemetryPayload) => void;
   setCooldownDisplaySec: (seconds: number) => void;
@@ -135,6 +137,7 @@ function appendLog(
 
 export const useTelemetryStore = create<TelemetryState>((set) => ({
   status: "connecting",
+  failoverMode: false,
   data: null,
   lastUpdatedAt: null,
   reconnectAttempt: 0,
@@ -149,6 +152,8 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
 
   setStatus: (status) => set({ status }),
 
+  setFailoverMode: (failoverMode) => set({ failoverMode }),
+
   setReconnectAttempt: (reconnectAttempt) => set({ reconnectAttempt }),
 
   applyTelemetry: (payload) =>
@@ -161,7 +166,7 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
         nextLog = appendLog(
           nextLog,
           "SSE_CONNECTED",
-          "Stream open on Xiaomi Mi 9T (mi9t-pula)",
+          "Stream open on Xiaomi Mi 9T",
           "ok",
         );
       }
@@ -274,6 +279,7 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
   resetForTest: () =>
     set({
       status: "connecting",
+      failoverMode: false,
       data: null,
       lastUpdatedAt: null,
       reconnectAttempt: 0,

@@ -6,17 +6,20 @@ import { DownloadIcon, GitHubIcon, LinkedInIcon, MailIcon } from "./Icons";
 
 export function LeftHudPanel() {
   const status = useTelemetryStore((s) => s.status);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const openApp = useOsStore((s) => s.openApp);
 
-  const badgeLabel =
-    status === "live"
+  const badgeLabel = failoverMode
+    ? "FAILOVER"
+    : status === "live"
       ? "SYSTEM OK"
       : status === "offline"
         ? "OFFLINE"
         : "SYNCING";
 
-  const badgeClass =
-    status === "live"
+  const badgeClass = failoverMode
+    ? "border-amber-500/35 bg-amber-500/10 text-amber-400"
+    : status === "live"
       ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
       : status === "offline"
         ? "border-rose-500/35 bg-rose-500/10 text-rose-400"
@@ -36,6 +39,9 @@ export function LeftHudPanel() {
         </h2>
         <p className="mt-1 text-sm font-medium text-[var(--text-secondary)]">
           {PROFILE.role}
+        </p>
+        <p className="mt-1 font-mono text-[10px] tracking-wide text-[var(--text-muted)]">
+          {PROFILE.primaryStack}
         </p>
         <p className="mt-2 font-mono text-[10.5px] leading-snug text-emerald-400/90">
           {PROFILE.availabilityLabel}

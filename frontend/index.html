@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>MatejOS — Matej Žgela // Senior Frontend &amp; Full-Stack Engineer</title>
+    <title>Matej Žgela — Senior Frontend &amp; Full-Stack Engineer | MatejOS</title>
     <meta
       name="description"
       content="MatejOS virtual smartphone portfolio for Matej Žgela, Senior Frontend & Full-Stack Software Engineer in Pula, Croatia — served live from a 2019 Xiaomi Mi 9T."
@@ -108,12 +108,15 @@
         style="max-width:760px;margin:40px auto;padding:0 20px;font-family:system-ui,-apple-system,sans-serif;color:#f4f4f5;line-height:1.6"
       >
         <h1>Matej Žgela — Senior Frontend &amp; Full-Stack Software Engineer</h1>
+        <p style="font-family:ui-monospace,monospace;font-size:13px;color:#34d399;margin-top:-8px">
+          TypeScript · Angular · React · Node.js · React Native
+        </p>
         <p>
           Pula, Croatia (CET) · EU, UK, US &amp; Global Remote · Croatia Hybrid/Remote · Direct,
           EoR, or B2B Contract. MSc in Computer Science (Juraj Dobrila University, Pula); 4 years at
-          Cognism leading micro-frontend architecture, UI component library migrations, and
-          mentoring; QA/CI-CD background at In2 Group; guest frontend lecturer at Algebra
-          University.
+          Cognism leading technical design and delivery of 10+ features across distributed
+          micro-frontends, UI component library migrations, and mentoring; QA/CI-CD background at
+          In2 Group; guest frontend lecturer at Algebra University.
         </p>
         <p>
           This portfolio is served live over HTTPS via Cloudflare Tunnel from an unrooted 2019
@@ -130,29 +133,32 @@
         </ul>
         <h2>Architecture, Security &amp; Reliability</h2>
         <ul>
-          <li><strong>Ingress &amp; Process Supervision:</strong> Cloudflare Zero Trust Tunnel (<code>--protocol http2</code>, zero open router ports) into Express on <code>127.0.0.1:3000</code>, supervised by <code>termux-services</code> (<code>runit</code>) because PM2 crash-loops on Android 17 <code>/proc/uptime</code> restrictions.</li>
-          <li><strong>Camera Actuator &amp; Abuse Protection:</strong> Argument-safe <code>execFile(&quot;am&quot;, ...)</code> intent (3500ms hold, HOME return, zero shell interpolation) protected by a 60s global mutex/cooldown and 2 req / 15m per-IP rate limit.</li>
-          <li><strong>Privacy &amp; GDPR Boundary:</strong> Front optical lens physically covered and OS mic blocked system-wide; Tier 1 analytics use daily-salted SHA-256 hashes (no raw IPs), Tier 2 cookies/Sentry Replay require explicit opt-in, and records auto-prune after 90 days.</li>
-          <li><strong>Single-Node Availability &amp; Failover:</strong> Intentional single-node home lab with an 80% battery charge cap for Li-ion longevity and no multi-region HA cluster; Cloudflare surfaces an origin error if residential fiber drops while GitHub, LinkedIn, and CV mirrors remain independent.</li>
+          <li><strong>Ingress &amp; Process Supervision:</strong> Cloudflare Zero Trust Tunnel (<code>--protocol http2</code>, zero open router ports) into loopback Express, supervised by <code>termux-services</code> (<code>runit</code>) because PM2 crash-loops on Android 17 <code>/proc/uptime</code> restrictions.</li>
+          <li><strong>Camera Actuator &amp; Abuse Protection:</strong> Argument-safe <code>execFile(&quot;am&quot;, ...)</code> intent (3500ms hold, HOME return, zero shell interpolation) protected by a 60s global mutex/cooldown and 2 req / 15m per-IP rate limit keyed on <code>CF-Connecting-IP</code>, plus global/per-IP SSE caps.</li>
+          <li><strong>Privacy &amp; Data-Minimization Boundary:</strong> Front optical lens physically covered and OS mic blocked system-wide; Tier 1 analytics use daily-salted SHA-256 hashes (salts discarded after 24 hours, no raw IPs), Tier 2 cookies/Sentry Replay require explicit opt-in, and records auto-prune after 90 days.</li>
+          <li><strong>Single-Node Primary &amp; Edge Failover:</strong> Intentional single-node home lab with an 80% battery charge cap for Li-ion longevity; a Cloudflare Worker static edge failover mirror keeps the portfolio and CV reachable if residential fiber or hardware goes offline, while GitHub and LinkedIn remain independent.</li>
         </ul>
         <h2>Experience</h2>
         <ul>
-          <li><strong>Cognism (2022–2026)</strong> — Software Engineer (Frontend Architecture): led 10+ Prospector App micro-frontend features (~25% lower rendering overhead), drove two UI library migrations (ng-zorro → Kendo UI → PrimeNG; 25+ components, ~30% fewer regressions), modernized ~70% of NgModules to standalone + Angular Signals (~20% fewer change-detection cycles), and mentored 4–5 engineers across 150+ PRs/year (~30% less review rework).</li>
+          <li><strong>Cognism (2022–2026)</strong> — Software Engineer (Frontend Architecture): led technical design and delivery of 10+ Prospector App micro-frontend features (~25% lower rendering overhead, Chrome/Angular DevTools profiling), drove two UI library migrations (ng-zorro → Kendo UI → PrimeNG; 25+ components, ~30% fewer post-release UI/styling tickets), modernized ~70% of NgModules to standalone + Angular Signals (~20% fewer change-detection cycles, Angular DevTools profiling), and mentored 4–5 engineers across 150+ PRs/year (~30% fewer follow-up PR revision rounds).</li>
           <li><strong>In2 Group (2021–2022)</strong> — Quality Assurance Engineer: built 100+ automated regression and performance test cases (-40% manual regression, -25% release cycles) and integrated CI/CD quality gates for IBIS healthcare software.</li>
           <li><strong>Algebra University</strong> — Invited Guest Frontend Lecturer (modern component architecture, strict TypeScript modeling, pragmatic testing).</li>
           <li><strong>Juraj Dobrila University, Pula</strong> — Master of Science (M.S.) in Computer Science; Croatian (Native) · English (C2).</li>
         </ul>
-        <h2>Selected Case Studies (9 Production Systems)</h2>
+        <h2>Flagship Case Studies (4)</h2>
         <ul>
-          <li><strong>Bare-Metal Phone Cloud (2026):</strong> Self-hosted Xiaomi Mi 9T Node 22 / React 19 / <code>node:sqlite</code> portfolio with live SSE telemetry, <code>am</code>-intent camera actuation, and &lt;200 KB gz initial JS budget (<a href="https://github.com/MatejZgela/phone-cloud" style="color:#34d399">Source Repo</a>).</li>
-          <li><strong>Client Portal AI (2026):</strong> Zero-knowledge 10 MB chunked RSA-OAEP 4096 + AES-256-GCM envelope encryption in Web Workers (600k-iteration PBKDF2, non-extractable RSA keys, ~30 MB flat browser RAM, shelved chunked LLM ADR) with FastAPI + Google Drive resumable streaming. (Private / commercial — walkthrough on request)</li>
-          <li><strong>CrewSignum (2026):</strong> Offline-first React Native 0.81 + <code>expo-sqlite</code> workforce platform with on-device Ray-Casting geofencing and &lt;15ms PostGIS <code>SECURITY DEFINER</code> RLS queries. (Private / commercial — walkthrough on request)</li>
-          <li><strong>Istria Villa Sentinel (2026):</strong> Split-brain biometric SQLite PII vault behind a recursive Zod outbound firewall (&lt;1ms Haversine gate locks, &lt;18 MB heap), Shelly IoT alerts, and EPC SEPA / HUB3 barcodes. (Private / commercial — walkthrough on request)</li>
-          <li><strong>Mandrač Loyalty &amp; POS Companion (2026):</strong> 10,611 LOC strict TypeScript (4 runtime deps) with <code>node:sqlite</code>, salted scrypt auth, scratch ISO/IEC 18004 QR encoder, integer-cents anti-fraud engine, and 41/41 Vitest tests. (Private / commercial — walkthrough on request)</li>
-          <li><strong>MotoLog (2026):</strong> Offline-first relational <code>expo-sqlite</code> vehicle lifecycle tracker with 800px/70% JPEG pipeline, orphan-image GC, and streaming binary JSZip backups (<a href="https://github.com/MatejZgela/MotoLog" style="color:#34d399">Source Repo</a>).</li>
-          <li><strong>ProTaxi Pula (2026):</strong> Zero-React Astro 5 static app shipping 7.65 KB gz initial JS (972ms LCP, 0.0135 CLS) with strict CSP and 0 WCAG 2.2 AA violations (<a href="https://taxi-pula.eu" style="color:#34d399">Live Site</a>).</li>
-          <li><strong>Excel Factorial Row (2026):</strong> Office.js dynamic-array Excel add-in computing exact factorials 0!–500! (up to 1,135 digits) via Dedicated Web Worker BigInt prefix cache with 74/74 Vitest tests (<a href="https://github.com/MatejZgela/excel-factorial-addin" style="color:#34d399">Source Repo</a>).</li>
-          <li><strong>Marsonia d.o.o. (2026):</strong> React 19 + Vite 8 commercial showcase (&lt;70 KB gz total JS) with build-time <code>import.meta.glob</code> masonry gallery and zero-dependency lightbox (<a href="https://marsonia.hr/" style="color:#34d399">Live Site</a>).</li>
+          <li><strong>Bare-Metal Phone Cloud (2026):</strong> Live portfolio hosted on a 2019 Xiaomi Mi 9T on my desk — letting recruiters inspect real-time SSE telemetry and trigger physical camera feedback safely within a &lt;200 KB gz JS budget (<a href="https://github.com/MatejZgela/phone-cloud" style="color:#34d399">Source Repo</a>).</li>
+          <li><strong>Client Portal AI (2026):</strong> AI-assisted client onboarding and document collection for regulated teams — pairing dynamic Gemini prompt workflows for checklist matching with Web Worker RSA-4096 + 10 MB chunked AES-256-GCM encryption (~30 MB flat browser RAM, magic-byte &amp; truncation checks). (Private / commercial — walkthrough on request)</li>
+          <li><strong>CrewSignum (2026):</strong> Field and construction crews clock in reliably without cell signal, syncing shifts automatically while cutting database RLS latency from &gt;800ms to &lt;15ms via <code>expo-sqlite</code>, on-device geofencing, and PostGIS. (Private / commercial — walkthrough on request)</li>
+          <li><strong>ProTaxi Pula (2026):</strong> Fast mobile booking site shipping 7.65 KB gz initial JS (972ms LCP, 0.0135 CLS) with strict CSP and 0 automated WCAG 2.2 AA violations (axe-core/Playwright) (<a href="https://taxi-pula.eu" style="color:#34d399">Live Site</a>).</li>
+        </ul>
+        <h2>Additional Selected Projects (5)</h2>
+        <ul>
+          <li><strong>Istria Villa Sentinel (2026):</strong> Protects luxury vacation homes with tamper-evident insurance inspections and IoT alerts — keeping owner PII and raw GPS strictly off the cloud behind a Zod outbound firewall. (Private / commercial — walkthrough on request)</li>
+          <li><strong>Mandrač Loyalty &amp; POS Companion (2026):</strong> Multi-location hospitality loyalty app preventing staff fraud and rounding drift in 10,611 LOC strict TypeScript (4 runtime deps, scratch ISO QR encoder, 41/41 Vitest tests). (Private / commercial — walkthrough on request)</li>
+          <li><strong>MotoLog (2026):</strong> Open-source garage app for tracking vehicle maintenance offline — eliminated UI freezes and cut photo/backup memory footprint by &gt;85–90% (<a href="https://github.com/MatejZgela/MotoLog" style="color:#34d399">Source Repo</a>).</li>
+          <li><strong>Marsonia d.o.o. (2026):</strong> Commercial construction showcase shipping &lt;70 KB gz JS with automated 40+ image galleries and a reliable serverless quote form (<a href="https://marsonia.hr/" style="color:#34d399">Live Site</a>).</li>
+          <li><strong>Excel Factorial Row (2026):</strong> Open-source Excel add-in overcoming Excel&apos;s 170! overflow limit to spill exact factorials 0!–500! (1,135 digits) via a Web Worker BigInt cache (74/74 Vitest tests) (<a href="https://github.com/MatejZgela/excel-factorial-addin" style="color:#34d399">Source Repo</a>).</li>
         </ul>
       </main>
     </div>

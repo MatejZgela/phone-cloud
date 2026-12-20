@@ -1,5 +1,17 @@
 import { PHONE_CLOUD_REPO_URL } from "./profile";
 
+export interface ProjectDiagramNode {
+  readonly label: string;
+  readonly sublabel: string;
+  readonly tone?: "emerald" | "amber" | "neutral";
+}
+
+export interface ProjectDiagramSpec {
+  readonly title: string;
+  readonly boundaryLabel: string;
+  readonly nodes: readonly ProjectDiagramNode[];
+}
+
 export interface ProjectCaseStudy {
   readonly id: string;
   readonly name: string;
@@ -10,6 +22,7 @@ export interface ProjectCaseStudy {
   readonly problem: string;
   readonly architecture: string;
   readonly tradeoffs: readonly string[];
+  readonly diagram?: ProjectDiagramSpec;
   readonly featured?: boolean;
   readonly isThisServer?: boolean;
   readonly repoUrl?: string;
@@ -18,13 +31,14 @@ export interface ProjectCaseStudy {
 }
 
 export const PROJECTS: readonly ProjectCaseStudy[] = [
+  // Flagship Case Studies (4: 2 public/live + 2 private/commercial)
   {
     id: "phone-cloud",
     name: "Bare-Metal Phone Cloud",
     year: "2026",
     category: "Live Hardware, Observability & Telemetry Platform",
     tagline:
-      "This portfolio, self-hosted on a 2019 Xiaomi Mi 9T on my desk in Pula with live SSE telemetry and physical camera actuation.",
+      "Live portfolio hosted on a 2019 Xiaomi Mi 9T on my desk — letting recruiters inspect real-time hardware metrics and trigger physical feedback safely.",
     stack: [
       "React 19",
       "TypeScript",
@@ -41,10 +55,10 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     problem:
       "Static developer portfolios rarely demonstrate real production operations. I wanted visitors and recruiters to inspect live phone telemetry and trigger physical hardware feedback safely in seconds.",
     architecture:
-      "Cloudflare Zero Trust routes HTTPS to Express on Termux/Node 22 (127.0.0.1:3000) supervised by runit, streaming battery/RAM telemetry over SSE every 2.5s while guarding am-start camera actuation, GDPR-tiered SQLite analytics, and dual Telegram bots.",
+      "Cloudflare Zero Trust routes HTTPS to loopback Express on Termux/Node 22 supervised by runit, streaming battery/RAM telemetry over SSE every 2.5s while guarding am-start camera actuation, privacy-minimized SQLite analytics, and dual Telegram bots.",
     tradeoffs: [
       "Replaced termux-camera-photo (broken 0-byte output on Android 17) with an argument-safe execFile('am', ...) front-camera intent + 3.5s HOME return.",
-      "Protected the stepper motor with a 60s global cooldown mutex plus a 2 req / 15 min per-IP rate limit behind trust proxy.",
+      "Protected the stepper motor with a 60s global cooldown mutex plus a 2 req / 15 min per-IP rate limit keyed on CF-Connecting-IP.",
       "Kept root backend dependencies strictly pure-JS for Termux ARM64 deploys and enforced a < 200 KB gzipped initial JS gate for home upload bandwidth.",
     ],
   },
@@ -52,9 +66,9 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     id: "client-portal-ai",
     name: "Client Portal AI",
     year: "2026",
-    category: "Zero-Knowledge Document SaaS & Streaming Engine",
+    category: "AI-Assisted Onboarding & Zero-Knowledge Document SaaS",
     tagline:
-      "Client onboarding and document collection featuring 4096-bit RSA + AES-256-GCM envelope encryption in Web Workers and resumable Google Drive proxying.",
+      "AI-assisted client onboarding and document collection for regulated teams — pairing dynamic Gemini prompt workflows for checklist matching with zero-knowledge browser encryption (~30 MB flat RAM).",
     stack: [
       "Angular 22",
       "TypeScript",
@@ -69,14 +83,43 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     featured: true,
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
+    diagram: {
+      title: "AI Onboarding & Zero-Knowledge Pipeline",
+      boundaryLabel: "Trust Boundary · Plaintext Stays Client-Side",
+      nodes: [
+        {
+          label: "Browser Web Worker",
+          sublabel:
+            "RSA-4096 + 10 MB AES-256-GCM (~30 MB flat RAM, magic-byte & truncation checks)",
+          tone: "emerald",
+        },
+        {
+          label: "Trust Boundary: Ciphertext vs. Metadata",
+          sublabel:
+            "Plaintext files stay client-side; only sanitized metadata hits AI workflows",
+          tone: "amber",
+        },
+        {
+          label: "FastAPI Proxy + Gemini Prompt Engine",
+          sublabel:
+            "Auth0 RS256 JWKS · dynamic prompts & checklist matching · 5-strike OTP lockout",
+          tone: "neutral",
+        },
+        {
+          label: "Google Drive + PostgreSQL",
+          sublabel: "Resumable encrypted blob storage · active drift reconciliation",
+          tone: "neutral",
+        },
+      ],
+    },
     problem:
       "Regulated advisory teams needed sensitive multi-gigabyte client PDFs stored in cloud drives without exposing plaintext to central servers or crashing browser tabs from RAM bloat.",
     architecture:
-      "Offloaded 10 MB chunked AES-256-GCM + RSA-OAEP 4096 envelope cryptography into Web Workers using Transferable ArrayBuffers and File System Access API direct-to-disk streaming, proxied via FastAPI + HTTPX to Google Drive resumable uploads with Auth0 RS256 JWKS and Gemini checklist matching.",
+      "Pairs dynamic Gemini prompt workflows (structured per-portal onboarding checklists and requirement matching) with 10 MB chunked AES-256-GCM + RSA-OAEP 4096 envelope cryptography in Web Workers (Transferable ArrayBuffers, File System Access API disk streaming, magic-byte & chunk-count verification) proxied via FastAPI + HTTPX to Google Drive resumable uploads with Auth0 RS256 JWKS.",
     tradeoffs: [
       "Derived master keys with 600k-iteration PBKDF2 and unwrapped RSA private keys as non-extractable (extractable: false) to neutralize XSS key exfiltration.",
-      "Bound chunk order via GCM AAD and streamed chunks to keep browser RAM flat at ~30 MB even on 5 GB+ files instead of buffering whole blobs.",
-      "Shelved chunked LLM document analysis after flagging token-abuse risk, authoring an ADR separating the Zero-Knowledge Vault from Connected Cloud tiers.",
+      "Bound chunk order via GCM AAD, verified chunk counts against truncation, and validated binary magic bytes client-side while keeping browser RAM flat at ~30 MB on 5 GB+ files.",
+      "Kept dynamic Gemini prompt workflows on structured onboarding metadata while shelving unbounded chunked-document LLM analysis over token-abuse risk—authoring a Two-Tier ADR separating the Zero-Knowledge Vault from Connected Cloud/AI tiers.",
     ],
   },
   {
@@ -85,7 +128,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     year: "2026",
     category: "Offline-First Field Workforce & Geospatial Platform",
     tagline:
-      "React Native (Bridgeless) mobile workforce engine and shared Angular operations dashboard backed by PostGIS and multi-tenant RLS.",
+      "Field and construction crews clock in reliably without cell signal, syncing shifts automatically while cutting database RLS latency from >800ms to <15ms.",
     stack: [
       "React Native 0.81",
       "Expo SDK 54",
@@ -99,6 +142,32 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     featured: true,
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
+    diagram: {
+      title: "Offline-First Sync Topology",
+      boundaryLabel: "Offline-First Queue · Multi-Tenant RLS",
+      nodes: [
+        {
+          label: "RN Mobile + expo-sqlite WAL Queue",
+          sublabel: "Zero dropped shifts in basements & low-signal job sites",
+          tone: "emerald",
+        },
+        {
+          label: "On-Device Ray-Casting Geofence",
+          sublabel: "Pure-math PIP containment · 25m / 60s battery-safe polling",
+          tone: "neutral",
+        },
+        {
+          label: "Atomic Batch Sync",
+          sublabel: "Rows purged only after confirmed HTTP 201 · 30s watchdog",
+          tone: "amber",
+        },
+        {
+          label: "PostGIS + SECURITY DEFINER RLS",
+          sublabel: "<15ms tenant queries · <100ms live crew dashboard updates",
+          tone: "neutral",
+        },
+      ],
+    },
     problem:
       "Construction and field crews regularly lose cellular signal in basements and rural sites, dropping naive HTTP timesheets while continuous GPS polling drains worker batteries.",
     architecture:
@@ -110,12 +179,41 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     ],
   },
   {
+    id: "protaxi-pula",
+    name: "ProTaxi Pula",
+    year: "2026",
+    category: "Zero-React Static Editorial & Quote Funnel",
+    tagline:
+      "Fast mobile booking site for a local transport business — loads in <1s LCP with 7.65 KB gz JS and 0 automated WCAG 2.2 AA violations (axe-core/Playwright).",
+    stack: [
+      "Astro 5",
+      "TypeScript",
+      "Tailwind CSS v4",
+      "WAAPI",
+      "Zod",
+      "Vitest",
+      "Playwright",
+    ],
+    featured: true,
+    liveUrl: "https://taxi-pula.eu",
+    problem:
+      "Local transport sites frequently ship multi-hundred-kilobyte SPA bundles that stall on 4G mobile networks and break strict Content Security Policies or screen-reader navigation.",
+    architecture:
+      "Pure-static Astro 5 build shipping 7.65 KB gz initial JS with a 3.88 KB gz Web Animations API scrollytelling engine, lazy-loaded Zod quote funnel (8s timeouts, bot checks, mailto/tel fallback), and 8-header security parity across Apache, Cloudflare/Netlify, and Nginx.",
+    tradeoffs: [
+      "Kept inline scripts and inline styles at zero to satisfy strict script-src 'self'; style-src 'self' CSP headers without nonces.",
+      "Verified 0 automated WCAG 2.2 AA violations (axe-core/Playwright) across 6 routes and native <dialog> / inert states alongside 33 Vitest unit tests.",
+    ],
+  },
+
+  // Additional Selected Projects (5)
+  {
     id: "istria-villa-sentinel",
     name: "Istria Villa Sentinel",
     year: "2026",
     category: "Zero-PII Mobile Stewardship, IoT & Fiscal Platform",
     tagline:
-      "Split-brain biometric SQLite vault, forensic 15-slot inspection workflow, Shelly IoT breaker alerts, and Croatian fiscal invoicing.",
+      "Protects luxury vacation homes with tamper-evident insurance inspections and IoT alerts — keeping owner addresses and gate codes strictly off the cloud.",
     stack: [
       "React Native (Fabric)",
       "Expo SDK 58",
@@ -127,9 +225,35 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Zod",
       "Jest",
     ],
-    featured: true,
+    featured: false,
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
+    diagram: {
+      title: "Split-Brain Zero-PII Architecture",
+      boundaryLabel: "PII Firewall · Zero Raw GPS in Cloud",
+      nodes: [
+        {
+          label: "FaceID Local SQLite PII Vault",
+          sublabel: "Owner names, addresses, raw GPS & gate codes stay on-device",
+          tone: "emerald",
+        },
+        {
+          label: "Zod Outbound Firewall",
+          sublabel: "Throws HTTP 422 on any forbidden PII or coordinate pattern",
+          tone: "amber",
+        },
+        {
+          label: "Cloud API (Anonymous KEY Tokens)",
+          sublabel: "KEY-014 refs · SHA-256 live photos · RFC 3161 timestamps",
+          tone: "neutral",
+        },
+        {
+          label: "Shelly IoT + EPC / HUB3 Invoices",
+          sublabel: "5-min breaker heartbeats · local Croatian fiscal barcodes",
+          tone: "neutral",
+        },
+      ],
+    },
     problem:
       "Unoccupied €1M–€3M villas risk six-figure water/storm insurance denials without verifiable 7–14 day inspections, while storing owner addresses and gate codes in the cloud creates a burglary breach target.",
     architecture:
@@ -146,7 +270,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     year: "2026",
     category: "Hospitality POS & Pure-TypeScript Crypto Engine",
     tagline:
-      "Multi-location loyalty companion in 10,611 LOC strict TypeScript (4 runtime deps) with node:sqlite, salted scrypt auth, and a scratch ISO QR encoder.",
+      "Multi-location hospitality loyalty app preventing staff fraud and rounding drift — built in strict TypeScript with just 4 runtime dependencies.",
     stack: [
       "React 19",
       "TypeScript",
@@ -156,9 +280,35 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Zod",
       "Vitest",
     ],
-    featured: true,
+    featured: false,
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
+    diagram: {
+      title: "Pure-TS Loyalty & Anti-Fraud Stack",
+      boundaryLabel: "Pure-TS Core · 4 Runtime Deps",
+      nodes: [
+        {
+          label: "React 19 POS UI (3-Role RBAC)",
+          sublabel: "Snapshot-isolated views for cashier, manager & owner roles",
+          tone: "emerald",
+        },
+        {
+          label: "Node 22 Pure-TS Core",
+          sublabel: "Zod validation · salted scrypt PIN auth · HMAC-SHA256 QR",
+          tone: "neutral",
+        },
+        {
+          label: "Anti-Fraud Engine (16 Rules)",
+          sublabel: "Integer-cents FIFO point lots · COGS vs. breakage guards",
+          tone: "amber",
+        },
+        {
+          label: "node:sqlite (11 Tables, WAL)",
+          sublabel: "Zero external DB server · 41/41 Vitest CI checks",
+          tone: "neutral",
+        },
+      ],
+    },
     problem:
       "Hospitality venues needed multi-location loyalty and staff anti-fraud enforcement without heavy framework overhead, floating-point rounding drift, or third-party QR dependencies.",
     architecture:
@@ -175,7 +325,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     year: "2026",
     category: "Offline-First Cross-Platform Maintenance Tracker",
     tagline:
-      "Relational expo-sqlite vehicle lifecycle manager with ~85%-smaller image normalization, streaming JSZip archives, and Sentry tracing.",
+      "Open-source garage app for tracking vehicle maintenance offline — eliminated UI freezes and cut photo/backup memory footprint by >85–90%.",
     stack: [
       "React Native 0.83",
       "Expo SDK 55",
@@ -184,7 +334,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "JSZip",
       "Sentry",
     ],
-    featured: true,
+    featured: false,
     repoUrl: "https://github.com/MatejZgela/MotoLog",
     problem:
       "Serialized AsyncStorage collections froze UI threads for 3–5s on mid-tier Android phones, while uncompressed receipt photos and Base64 JSON backups triggered OOM crashes.",
@@ -197,30 +347,28 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     ],
   },
   {
-    id: "protaxi-pula",
-    name: "ProTaxi Pula",
+    id: "marsonia",
+    name: "Marsonia d.o.o.",
     year: "2026",
-    category: "Zero-React Static Editorial & Quote Funnel",
+    category: "Commercial Web Architecture & Asset Pipeline",
     tagline:
-      "Astro 5 web app shipping 0 KB client React and 7.65 KB gz initial JS (972ms LCP, 0.0135 CLS) with 0 WCAG 2.2 AA violations.",
+      "Commercial construction showcase shipping <70 KB gz JS with automated 40+ image galleries and a reliable serverless quote form.",
     stack: [
-      "Astro 5",
-      "TypeScript",
-      "Tailwind CSS v4",
-      "WAAPI",
-      "Zod",
-      "Vitest",
-      "Playwright",
+      "React 19",
+      "Vite 8",
+      "Tailwind CSS",
+      "IntersectionObserver",
+      "Web3Forms",
     ],
     featured: false,
-    liveUrl: "https://taxi-pula.eu",
+    liveUrl: "https://marsonia.hr/",
     problem:
-      "Local transport sites frequently ship multi-hundred-kilobyte SPA bundles that stall on 4G mobile networks and break strict Content Security Policies or screen-reader navigation.",
+      "Construction showcase sites often bundle heavy animation/gallery libraries and manually wire dozens of portfolio imports, degrading mobile LCP and maintainability.",
     architecture:
-      "Pure-static Astro 5 build shipping 7.65 KB gz initial JS with a 3.88 KB gz Web Animations API scrollytelling engine, lazy-loaded Zod quote funnel (8s timeouts, bot checks, mailto/tel fallback), and 8-header security parity across Apache, Cloudflare/Netlify, and Nginx.",
+      "Used Vite build-time import.meta.glob to ingest 40+ project images into a CSS masonry grid with derived alt metadata, custom IntersectionObserver scroll hooks, GPU parallax, and a race-condition-guarded serverless lead form.",
     tradeoffs: [
-      "Kept inline scripts and inline styles at zero to satisfy strict script-src 'self'; style-src 'self' CSP headers without nonces.",
-      "Verified 0 WCAG 2.2 AA violations across 6 routes and native <dialog> / inert states using 33 Vitest unit tests (including an Nginx config parser) and Playwright/axe-core E2E suites.",
+      "Replaced heavy scroll/lightbox dependencies with native IntersectionObserver hooks and keyboard-accessible modal isolation (<70 KB gz total JS).",
+      "Eliminated dedicated backend attack surface using serverless form submission (Web3Forms) with consent gating and explicit loading/error state guards.",
     ],
   },
   {
@@ -229,7 +377,7 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     year: "2026",
     category: "Office.js Shared Runtime & Web Worker Engine",
     tagline:
-      "Dynamic-array Excel add-in computing exact factorials 0!–500! (up to 1,135 digits) via a Dedicated Web Worker BigInt prefix cache.",
+      "Open-source Excel add-in overcoming Excel's 170! overflow limit to spill exact factorials up to 500! (1,135 digits) without blocking the UI.",
     stack: [
       "TypeScript",
       "React 19",
@@ -247,31 +395,6 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     tradeoffs: [
       "Switched output types from IEEE-754 number to exact decimal string at 18! (safely below Number.MAX_SAFE_INTEGER and 21! truncation) so all 1,135 digits of 500! stay intact.",
       "Bounded Shared Runtime hydration with a 1500ms timeout and handled Chromium Private Network Access (PNA) preflights for Excel on the Web (74/74 Vitest tests).",
-    ],
-  },
-  {
-    id: "marsonia",
-    name: "Marsonia d.o.o.",
-    year: "2026",
-    category: "Commercial Web Architecture & Asset Pipeline",
-    tagline:
-      "Conversion-focused web application (<70 KB gz total JS, <2.5s builds) with Vite import.meta.glob masonry gallery and zero-dependency lightbox.",
-    stack: [
-      "React 19",
-      "Vite 8",
-      "Tailwind CSS",
-      "IntersectionObserver",
-      "Web3Forms",
-    ],
-    featured: false,
-    liveUrl: "https://marsonia.hr/",
-    problem:
-      "Construction showcase sites often bundle heavy animation/gallery libraries and manually wire dozens of portfolio imports, degrading mobile LCP and maintainability.",
-    architecture:
-      "Used Vite build-time import.meta.glob to ingest 40+ project images into a CSS masonry grid with derived alt metadata, custom IntersectionObserver scroll hooks, GPU parallax, and a race-condition-guarded serverless lead form.",
-    tradeoffs: [
-      "Replaced heavy scroll/lightbox dependencies with native IntersectionObserver hooks and keyboard-accessible modal isolation (<70 KB gz total JS).",
-      "Eliminated dedicated backend attack surface using serverless form submission (Web3Forms) with consent gating and explicit loading/error state guards.",
     ],
   },
 ];

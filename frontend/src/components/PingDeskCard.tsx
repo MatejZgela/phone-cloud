@@ -76,6 +76,7 @@ export function PingDeskCard() {
   const ipRateLimitMessage = useTelemetryStore((s) => s.ipRateLimitMessage);
   const totalPings = useTelemetryStore((s) => s.data?.totalPings ?? null);
   const connectionStatus = useTelemetryStore((s) => s.status);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const pingTrace = useTelemetryStore((s) => s.pingTrace);
   const pingAck = useTelemetryStore((s) => s.pingAck);
   const setCooldownDisplaySec = useTelemetryStore((s) => s.setCooldownDisplaySec);
@@ -97,7 +98,7 @@ export function PingDeskCard() {
 
   const isCooldownActive = cooldownDisplaySec > 0;
   const isIpLimited = ipRateLimitMessage !== null;
-  const isDisabled = isSubmitting || isCooldownActive || isIpLimited;
+  const isDisabled = isSubmitting || isCooldownActive || isIpLimited || failoverMode;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,7 +164,9 @@ export function PingDeskCard() {
   }
 
   let buttonLabel = "Ping Matej's Desk";
-  if (isSubmitting) {
+  if (failoverMode) {
+    buttonLabel = "Mi 9T Offline · Edge Failover";
+  } else if (isSubmitting) {
     buttonLabel = "Actuating Pop-up Camera…";
   } else if (isIpLimited) {
     buttonLabel = "Desk Camera Limit Reached";
@@ -391,7 +394,22 @@ export function PingDeskCard() {
           </div>
         ) : null}
 
+        {failoverMode ? (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-300"
+          >
+            <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <p>
+              Viewing the static edge failover mirror while the Xiaomi Mi 9T in Pula is temporarily
+              offline. Hardware actuation and live telemetry are paused, while the portfolio and CV
+              remain fully available.
+            </p>
+          </div>
+        ) : null}
+
         {feedback.kind === "idle" &&
+        !failoverMode &&
         !isCooldownActive &&
         !isIpLimited &&
         connectionStatus === "offline" ? (

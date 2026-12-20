@@ -28,6 +28,9 @@ export function AboutScreen() {
         <p className="mt-0.5 text-xs font-medium text-[var(--text-secondary)]">
           {PROFILE.role}
         </p>
+        <p className="mt-0.5 font-mono text-[9px] text-[var(--text-muted)]">
+          {PROFILE.primaryStack}
+        </p>
         <p className="mt-1 font-mono text-[9.5px] text-[var(--text-muted)]">
           {PROFILE.availabilityLabel}
         </p>

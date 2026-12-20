@@ -38,7 +38,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   {
     id: "retention",
     title: "Retention & Withdrawal",
-    body: "Analytics records (visits, events, daily_salts) older than 90 days are automatically pruned. You can withdraw consent anytime below—clearing pc_vid and immediately stopping Session Replay.",
+    body: "Daily hashing salts are discarded after 24 hours; aggregate analytics records (visits, events) older than 90 days are automatically pruned. You can withdraw consent anytime below—clearing pc_vid and immediately stopping Session Replay.",
   },
 ];
 

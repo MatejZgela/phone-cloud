@@ -47,7 +47,11 @@ function parseCookies(cookieHeader) {
 function classifyDevice(userAgent) {
   const ua = (userAgent || "").toLowerCase();
   if (!ua) return "desktop";
-  if (/bot|crawler|spider|slurp|bingpreview|curl|wget|headless|lighthouse/.test(ua)) {
+  if (
+    /bot|crawler|spider|slurp|bingpreview|curl|wget|headless|lighthouse|chatgpt-user|claude-user|perplexity-user|mistralai-user|anthropic-ai|google-extended|googleother|google-inspectiontool|meta-externalagent|meta-externalfetcher|facebookexternalhit/.test(
+      ua,
+    )
+  ) {
     return "bot";
   }
   if (/mobi|android|iphone|ipad|ipod/.test(ua)) {
@@ -313,6 +317,7 @@ export function createApp(options = {}) {
 
   const db = initDatabase(dbPath);
   const app = express();
+  app.disable("x-powered-by");
   app.set("trust proxy", 1);
 
   let lastTriggerAt = 0;
@@ -322,7 +327,11 @@ export function createApp(options = {}) {
   let latestTelemetryAt = 0;
   let telemetryPollInFlight = null;
   let telemetryTimer = null;
+  const maxSseClients = options.maxSseClients ?? 50;
+  const maxSsePerIp = options.maxSsePerIp ?? 4;
   const sseClients = new Set();
+  const sseClientIps = new Map();
+  const sseCountByIp = new Map();
   const telegramMessageToPingId = new Map();
   const PRESET_ACK_REPLIES = {
     wave: "Matej saw the camera pop up and waved back from Pula!",
@@ -332,13 +341,36 @@ export function createApp(options = {}) {
   let pollerAbortController = null;
   let pollerRetryTimer = null;
 
+  function getClientIp(req) {
+    const cfIp = req.get("cf-connecting-ip");
+    const first = typeof cfIp === "string" ? cfIp.split(",")[0]?.trim() : "";
+    return first || req.ip || req.socket?.remoteAddress || "unknown";
+  }
+
+  function removeSseClient(res) {
+    if (!sseClients.delete(res)) return;
+    const ip = sseClientIps.get(res);
+    sseClientIps.delete(res);
+    if (ip !== undefined) {
+      const nextCount = (sseCountByIp.get(ip) || 1) - 1;
+      if (nextCount <= 0) {
+        sseCountByIp.delete(ip);
+      } else {
+        sseCountByIp.set(ip, nextCount);
+      }
+    }
+    if (sseClients.size === 0) {
+      stopTelemetryPoller();
+    }
+  }
+
   function broadcastSseEvent(eventName, payload) {
     const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
     for (const client of sseClients) {
       try {
         client.write(frame);
       } catch {
-        sseClients.delete(client);
+        removeSseClient(client);
       }
     }
   }
@@ -527,7 +559,7 @@ export function createApp(options = {}) {
 
   function hashVisitor(req) {
     const salt = getDailySalt();
-    const ip = req.ip || "unknown";
+    const ip = getClientIp(req);
     const ua = req.get("user-agent") || "";
     return crypto
       .createHash("sha256")
@@ -545,8 +577,8 @@ export function createApp(options = {}) {
       .prepare("DELETE FROM events WHERE created_at < datetime('now', ?)")
       .run(modifier);
     const sRes = db
-      .prepare("DELETE FROM daily_salts WHERE day < date('now', ?)")
-      .run(modifier);
+      .prepare("DELETE FROM daily_salts WHERE day < date('now', '-1 day')")
+      .run();
     return {
       deletedVisits: Number(vRes.changes || 0),
       deletedEvents: Number(eRes.changes || 0),
@@ -761,6 +793,26 @@ export function createApp(options = {}) {
     }
   }
 
+  const canonicalHost = (options.canonicalHost ?? "matejzgela.from.hr")
+    .trim()
+    .toLowerCase();
+  const wwwHost = `www.${canonicalHost}`;
+
+  app.use((req, res, next) => {
+    const rawHost = String(req.get("host") || "")
+      .split(":")[0]
+      .trim()
+      .toLowerCase();
+    if (rawHost === wwwHost) {
+      const rawUrl = req.originalUrl || "/";
+      const safePath = /^\/(?![/\\])/.test(rawUrl) ? rawUrl : "/";
+      const status =
+        req.method === "GET" || req.method === "HEAD" ? 301 : 308;
+      return res.redirect(status, `https://${canonicalHost}${safePath}`);
+    }
+    return next();
+  });
+
   // Tier 1 anonymous logging on main page loads BEFORE static middleware
   app.get(["/", "/index.html"], (req, res, next) => {
     recordTier1Visit(req);
@@ -812,7 +864,7 @@ export function createApp(options = {}) {
       try {
         client.write(frame);
       } catch {
-        sseClients.delete(client);
+        removeSseClient(client);
       }
     }
   }
@@ -870,10 +922,25 @@ export function createApp(options = {}) {
   }
 
   app.get("/api/telemetry", (req, res) => {
+    if (sseClients.size >= maxSseClients) {
+      return res
+        .status(503)
+        .json({ error: "Telemetry stream capacity reached" });
+    }
+    const clientIp = getClientIp(req);
+    const ipCount = sseCountByIp.get(clientIp) || 0;
+    if (ipCount >= maxSsePerIp) {
+      return res
+        .status(429)
+        .json({ error: "Too many concurrent telemetry streams from this IP" });
+    }
+
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
     sseClients.add(res);
+    sseClientIps.set(res, clientIp);
+    sseCountByIp.set(clientIp, ipCount + 1);
     startTelemetryPoller();
 
     if (latestTelemetry && Date.now() - latestTelemetryAt < 2500) {
@@ -888,10 +955,7 @@ export function createApp(options = {}) {
     }
 
     req.on("close", () => {
-      sseClients.delete(res);
-      if (sseClients.size === 0) {
-        stopTelemetryPoller();
-      }
+      removeSseClient(res);
     });
   });
 
@@ -899,6 +963,7 @@ export function createApp(options = {}) {
     windowMs: 15 * 60 * 1000,
     max: options.pingMaxPerWindow ?? 2,
     standardHeaders: true,
+    keyGenerator: (req) => getClientIp(req),
     message: {
       error:
         "You already woke up the desk camera recently. Try again in 15 minutes.",
@@ -1062,6 +1127,7 @@ export function createApp(options = {}) {
     windowMs: 60 * 1000,
     max: 60,
     standardHeaders: true,
+    keyGenerator: (req) => getClientIp(req),
     message: { error: "Event rate limit exceeded" },
   });
 
@@ -1109,6 +1175,7 @@ export function createApp(options = {}) {
     windowMs: 15 * 60 * 1000,
     max: 30,
     standardHeaders: true,
+    keyGenerator: (req) => getClientIp(req),
     message: { error: "Too many admin requests" },
   });
 

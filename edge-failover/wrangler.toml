@@ -1,0 +1,12 @@
+name = "phone-cloud-failover"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Replace with your deployed Cloudflare Pages or GitHub Pages mirror URL (no trailing slash).
+FALLBACK_ORIGIN = "https://phone-cloud-mirror.pages.dev"
+
+# Uncomment after confirming your zone in Cloudflare Dashboard:
+# routes = [
+#   { pattern = "matejzgela.from.hr/*", zone_name = "matejzgela.from.hr" }
+# ]

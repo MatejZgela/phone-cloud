@@ -52,6 +52,7 @@ export function MatejOsShell() {
   const goHome = useOsStore((s) => s.goHome);
   const privacyModalOpen = useConsentStore((s) => s.privacyModalOpen);
   const status = useTelemetryStore((s) => s.status);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const batteryPct = useTelemetryStore((s) => s.data?.batteryPct ?? null);
 
   const [clock, setClock] = useState<string>(getPulaClock);
@@ -76,8 +77,13 @@ export function MatejOsShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [currentScreen, goHome, privacyModalOpen]);
 
-  const sseBadge =
-    status === "live"
+  const sseBadge = failoverMode
+    ? {
+        label: "FAILOVER",
+        dotClass: "bg-amber-500",
+        textClass: "text-amber-400",
+      }
+    : status === "live"
       ? {
           label: "SSE LIVE",
           dotClass: "bg-emerald-500 animate-pulse",

@@ -267,7 +267,7 @@ export function TelemetryScreen() {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[var(--text-muted)]">Cloudflare Tunnel</span>
-            <span className="text-emerald-400">mi9t-pula (HTTP/2 SSE)</span>
+            <span className="text-emerald-400">Zero Trust HTTP/2 SSE</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-[var(--text-muted)]">Visitor Tracking</span>

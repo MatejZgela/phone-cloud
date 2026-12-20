@@ -41,6 +41,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
   });
 
   afterEach(() => {
+    document.querySelector('meta[name="phone-cloud-failover"]')?.remove();
     resetTelemetryStreamForTest();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -245,7 +246,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     expect(screen.getByText(/embrace single-node honesty/i)).toBeInTheDocument();
   });
 
-  it("renders all 9 Case Studies with 2026 year, 33% peeking container, and consent-gated project_click", async () => {
+  it("renders Flagship (4) Case Studies immediately, expands More Projects (5), shows redacted diagrams, and gates project_click", async () => {
     const sendBeaconMock = vi.fn().mockReturnValue(true);
     Object.defineProperty(navigator, "sendBeacon", {
       configurable: true,
@@ -258,7 +259,23 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
     await user.click(within(appsNav).getByRole("button", { name: /case studies/i }));
 
-    for (const project of PROJECTS) {
+    expect(screen.getByText("9 Selected Projects")).toBeInTheDocument();
+    expect(screen.getByText("Flagship (4)")).toBeInTheDocument();
+
+    const flagshipProjects = PROJECTS.filter((project) => project.featured);
+    const moreProjects = PROJECTS.filter((project) => !project.featured);
+    expect(flagshipProjects).toHaveLength(4);
+    expect(moreProjects).toHaveLength(5);
+
+    for (const project of flagshipProjects) {
+      expect(screen.getByText(project.name)).toBeInTheDocument();
+    }
+    for (const project of moreProjects) {
+      expect(screen.queryByText(project.name)).not.toBeInTheDocument();
+    }
+
+    await user.click(screen.getByRole("button", { name: /more projects \(5\)/i }));
+    for (const project of moreProjects) {
       expect(screen.getByText(project.name)).toBeInTheDocument();
     }
     expect(screen.queryByText(/BIGMATH\.FACTORIALROW/i)).not.toBeInTheDocument();
@@ -286,7 +303,12 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     );
 
     await user.click(screen.getByRole("button", { name: /client portal ai/i }));
-    expect(screen.getByText(/4096-bit rsa \+ aes-256-gcm/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: /redacted architecture diagram/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/ai-assisted client onboarding and document collection/i),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/sanitized architecture & code walkthrough available during interviews/i),
     ).toBeInTheDocument();
@@ -314,5 +336,31 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     await user.click(screen.getByRole("button", { name: /cognism/i }));
     expect(screen.getByText(/-25%/)).toBeInTheDocument();
     expect(screen.getByText(/150\+ prs\/year/i)).toBeInTheDocument();
+  });
+
+  it("enters calm read-only failover mode when edge failover meta tag is present", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "phone-cloud-failover";
+    meta.content = "true";
+    document.head.appendChild(meta);
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const user = userEvent.setup();
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText("FAILOVER").length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.getByText(/\[PAUSED\]/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
+    const pingBtn = screen.getByRole("button", {
+      name: /mi 9t offline · edge failover/i,
+    });
+    expect(pingBtn).toBeDisabled();
+    expect(
+      screen.getByText(/viewing the static edge failover mirror/i),
+    ).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
