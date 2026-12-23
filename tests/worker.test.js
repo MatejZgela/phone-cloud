@@ -19,7 +19,8 @@ describe("Cloudflare Edge Failover Worker", () => {
 
     const res = await handler(new Request("https://matejzgela.from.hr/"), env);
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get("x-phone-cloud-origin"), null);
+    assert.equal(res.headers.get("x-phone-cloud-origin"), "mi9t-pula");
+    assert.equal(res.headers.get("x-edge-failover-armed"), "true");
     const body = await res.text();
     assert.match(body, /Live Mi 9T/);
     assert.doesNotMatch(body, /phone-cloud-failover/);
@@ -141,6 +142,96 @@ describe("Cloudflare Edge Failover Worker", () => {
     assert.deepEqual(await adminRes.json(), {
       error: "Admin console unavailable during edge failover",
       failover: true,
+    });
+  });
+
+  it("supports single-visitor ?failover_drill=1 Chaos Drill with noindex while refusing /admin", async () => {
+    const seenUrls = [];
+    const handler = createFailoverHandler({
+      fetchImpl: async (input) => {
+        const url = typeof input === "string" ? input : input.url;
+        seenUrls.push(url);
+        if (url.startsWith("https://mirror.example.dev")) {
+          return new Response(
+            "<!doctype html><html><head><title>Mirror</title></head><body>Mirror</body></html>",
+            {
+              status: 200,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            },
+          );
+        }
+        return new Response("admin live", { status: 200 });
+      },
+    });
+
+    const drillRes = await handler(
+      new Request("https://matejzgela.from.hr/?failover_drill=1&ref=hn"),
+      env,
+    );
+    assert.equal(drillRes.status, 200);
+    assert.equal(drillRes.headers.get("x-phone-cloud-origin"), "edge-failover-drill");
+    assert.equal(drillRes.headers.get("x-edge-failover-armed"), "true");
+    assert.equal(drillRes.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.equal(drillRes.headers.get("cache-control"), "no-store");
+    assert.equal(seenUrls[0], "https://mirror.example.dev/?ref=hn");
+    const html = await drillRes.text();
+    assert.match(html, /<meta name="phone-cloud-failover" content="true" \/>/);
+    assert.match(html, /<meta name="phone-cloud-failover-drill" content="true" \/>/);
+
+    // /admin must never be intercepted by ?failover_drill=1
+    const adminDrillRes = await handler(
+      new Request("https://matejzgela.from.hr/admin?failover_drill=1"),
+      env,
+    );
+    assert.equal(adminDrillRes.status, 200);
+    assert.equal(await adminDrillRes.text(), "admin live");
+  });
+
+  it("uses extended pingOriginTimeoutMs for /api/ping-desk without aborting early", async () => {
+    const handler = createFailoverHandler({
+      originTimeoutMs: 20,
+      pingOriginTimeoutMs: 300,
+      fetchImpl: async (_input, init) => {
+        await new Promise((resolve, reject) => {
+          const t = setTimeout(resolve, 60);
+          init?.signal?.addEventListener("abort", () => {
+            clearTimeout(t);
+            reject(new Error("aborted"));
+          });
+        });
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+
+    const res = await handler(
+      new Request("https://matejzgela.from.hr/api/ping-desk", { method: "POST" }),
+      env,
+    );
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true });
+  });
+
+  it("returns 504 timeout JSON instead of failover offline copy on /api/ping-desk TimeoutError", async () => {
+    const handler = createFailoverHandler({
+      fetchImpl: async () => {
+        const err = new Error("The operation timed out");
+        err.name = "TimeoutError";
+        throw err;
+      },
+    });
+
+    const res = await handler(
+      new Request("https://matejzgela.from.hr/api/ping-desk", { method: "POST" }),
+      env,
+    );
+    assert.equal(res.status, 504);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await res.json(), {
+      error: "Mi 9T actuator response timed out",
+      timeout: true,
     });
   });
 });

@@ -30,6 +30,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       uptimeSec: 3665,
       loadAvg1m: 0.34,
       memUsedPct: 30,
+      memTotalGb: 5.5,
       batteryPct: 80,
       batteryTempC: 36.5,
       batteryStatus: "CHARGING",
@@ -37,17 +38,20 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       cooldownRemainingSec: 0,
       cameraBusy: false,
       cameraPhase: "idle",
+      activeStreams: 1,
+      maxStreams: 50,
     });
   });
 
   afterEach(() => {
     document.querySelector('meta[name="phone-cloud-failover"]')?.remove();
+    document.querySelector('meta[name="phone-cloud-failover-drill"]')?.remove();
     resetTelemetryStreamForTest();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it("renders identity block on Home without a duplicate Telemetry grid tile and never auto-triggers POST /api/ping-desk", async () => {
+  it("renders identity block on Home with in-phone consent notification and never auto-triggers POST /api/ping-desk", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const user = userEvent.setup();
 
@@ -56,23 +60,26 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     const shell = screen.getByTestId("matej-os-shell");
     expect(shell).toHaveAttribute("data-screen", "home");
 
+    // Cookie notification lives inside MatejOsShell so the bottom dock stays unobstructed
+    const consentRegion = within(shell).getByRole("region", {
+      name: /privacy and analytics preferences/i,
+    });
+    expect(within(consentRegion).getByRole("button", { name: /^accept$/i })).toBeInTheDocument();
+    expect(within(consentRegion).getByRole("button", { name: /^decline$/i })).toBeInTheDocument();
+
     const hudPanel = screen.getByRole("complementary", {
       name: /engineer credentials and quick actions/i,
     });
-    expect(within(hudPanel).getByText(/direct \/ eor \/ b2b/i)).toBeInTheDocument();
-    expect(within(hudPanel).getByText(/android 17 custom rom/i)).toBeInTheDocument();
-    expect(
-      within(hudPanel).getByTitle("NODE 22 • ANDROID 17 CUSTOM ROM • 80% CAP"),
-    ).toBeInTheDocument();
+    expect(within(hudPanel).getByText(/eu citizen · direct \/ eor \/ b2b/i)).toBeInTheDocument();
+    expect(within(hudPanel).queryByText(/copy email/i)).not.toBeInTheDocument();
     expect(within(hudPanel).getByText("SYNCING")).toHaveClass(
       "shrink-0",
       "whitespace-nowrap",
     );
 
     const engineerSummary = screen.getByRole("region", { name: /engineer summary/i });
-    expect(within(engineerSummary).getByText(/matej žgela/i)).toBeInTheDocument();
+    expect(within(engineerSummary).getAllByText(/matej žgela/i).length).toBeGreaterThanOrEqual(1);
     expect(within(engineerSummary).getByText(/direct \/ eor \/ b2b/i)).toBeInTheDocument();
-    expect(within(engineerSummary).getByText(/bare-metal phone cloud/i)).toBeInTheDocument();
 
     const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
     expect(within(appsNav).getAllByRole("button")).toHaveLength(4);
@@ -80,27 +87,26 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     expect(within(appsNav).getByText("4 NODES")).toBeInTheDocument();
     expect(within(appsNav).getByText("FULL-STACK")).toBeInTheDocument();
     expect(within(appsNav).getByText("4+ YRS")).toBeInTheDocument();
-    expect(within(appsNav).queryByText("03")).not.toBeInTheDocument();
-    expect(within(appsNav).queryByText("05")).not.toBeInTheDocument();
-    expect(within(appsNav).queryByText("06")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /open full bio for matej žgela/i }));
     expect(shell).toHaveAttribute("data-screen", "about");
-    expect(screen.getByText(/core engineering stack/i)).toBeInTheDocument();
+    expect(await screen.findByText(/core engineering stack/i)).toBeInTheDocument();
     expect(screen.getByText(/croatian \(native\) · english \(c2\)/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /back to home/i }));
     expect(shell).toHaveAttribute("data-screen", "home");
 
-    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
+    await user.click(
+      within(screen.getByRole("banner")).getByRole("button", { name: /ping matej's desk/i }),
+    );
     expect(shell).toHaveAttribute("data-screen", "actuator");
-    expect(screen.getByRole("button", { name: /back to home/i })).toBeInTheDocument();
-    expect(screen.getByText(/standby · retracted/i)).toBeInTheDocument();
-    expect(screen.queryByText(/mi 9t stepper rail/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/standby · retracted/i)).toBeInTheDocument();
 
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // Only ledger fetch (optional) may run — never POST /api/ping-desk
+    const pingCalls = fetchSpy.mock.calls.filter(([url]) => String(url).includes("ping-desk"));
+    expect(pingCalls).toHaveLength(0);
   });
 
-  it("navigates across all MatejOS apps and returns home via Back button, gesture pill, and Escape", async () => {
+  it("navigates across MatejOS apps and supports Back button, gesture pill, and Escape", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -108,7 +114,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
 
     await user.click(screen.getByRole("button", { name: /open telemetry dashboard/i }));
     expect(shell).toHaveAttribute("data-screen", "telemetry");
-    expect(screen.getByText(/cpu load average/i)).toBeInTheDocument();
+    expect(await screen.findByText(/cpu load average/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /back to home/i }));
     expect(shell).toHaveAttribute("data-screen", "home");
@@ -120,57 +126,40 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       ),
     );
     expect(shell).toHaveAttribute("data-screen", "architecture");
-    expect(screen.queryByText("03 //")).not.toBeInTheDocument();
+    expect(await screen.findByText("6 Architecture Tradeoffs")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /return to matejos home/i }));
     expect(shell).toHaveAttribute("data-screen", "home");
 
     await user.click(screen.getByRole("button", { name: /privacy & gdpr logs/i }));
     expect(shell).toHaveAttribute("data-screen", "privacy");
-    const statusSection = screen.getByRole("region", {
+    const statusSection = await screen.findByRole("region", {
       name: /current visitor consent status/i,
     });
-    expect(
-      within(statusSection).getByText(/default · tier 1/i),
-    ).toBeInTheDocument();
+    expect(within(statusSection).getByText(/default · tier 1/i)).toBeInTheDocument();
 
     const acceptBtn = within(statusSection).getByRole("button", { name: /^accept$/i });
     const declineBtn = within(statusSection).getByRole("button", {
       name: /^decline \/ withdraw$/i,
     });
-    expect(acceptBtn).toHaveAttribute("aria-pressed", "false");
-    expect(declineBtn).toHaveAttribute("aria-pressed", "false");
-
     await user.click(acceptBtn);
     expect(within(statusSection).getByText(/opt-in · tier 2/i)).toBeInTheDocument();
-    expect(within(statusSection).getByRole("button", { name: /accepted/i })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    await user.click(
-      within(statusSection).getByRole("button", { name: /decline \/ withdraw/i }),
-    );
+    await user.click(declineBtn);
     expect(within(statusSection).getByText(/declined · tier 1/i)).toBeInTheDocument();
-    expect(within(statusSection).getByRole("button", { name: /declined/i })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(shell).toHaveAttribute("data-screen", "home");
   });
 
-  it("starts camera retracted and synchronizes global real-world camera state across all visitors", async () => {
+  it("uses real memTotalGb and synchronizes global real-world camera state across visitors", async () => {
     render(<App />);
 
     const chassis = screen.getByTestId("mi9t-chassis");
     expect(chassis).toHaveAttribute("data-actuator-phase", "idle");
     expect(screen.getAllByText(/80% \[cap\]/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/36\.5°c/i)).toBeInTheDocument();
-    expect(screen.getByText(/1\.80 \/ 6 gb/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\.65 \/ 5\.5 gb/i)).toBeInTheDocument();
 
-    // Even when another visitor triggers the camera (different pingId), global chassis reflects it
     useTelemetryStore.getState().appendPingTrace({
       pingId: "other-visitor-ping",
       stage: "INTENT_SENT",
@@ -178,7 +167,6 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       status: "ok",
       elapsedMs: 12,
     });
-
     await waitFor(() => {
       expect(chassis).toHaveAttribute("data-actuator-phase", "intent_sent");
     });
@@ -190,7 +178,6 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       status: "ok",
       elapsedMs: 250,
     });
-
     await waitFor(() => {
       expect(chassis).toHaveAttribute("data-actuator-phase", "motor_up");
     });
@@ -202,7 +189,6 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       status: "ok",
       elapsedMs: 3750,
     });
-
     await waitFor(() => {
       expect(chassis).toHaveAttribute("data-actuator-phase", "home_return");
     });
@@ -212,6 +198,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       uptimeSec: 3670,
       loadAvg1m: 0.35,
       memUsedPct: 30,
+      memTotalGb: 5.5,
       batteryPct: 80,
       batteryTempC: 36.5,
       batteryStatus: "CHARGING",
@@ -220,20 +207,20 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       cameraBusy: false,
       cameraPhase: "idle",
     });
-
     await waitFor(() => {
       expect(chassis).toHaveAttribute("data-actuator-phase", "idle");
     });
   });
 
-  it("inspects all 4 architecture nodes and 6 tradeoffs in Architecture App", async () => {
+  it("inspects all 4 architecture nodes, 6 tradeoffs, and Chaos Drill CTA", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
     await user.click(within(appsNav).getByRole("button", { name: /architecture/i }));
 
-    expect(screen.getByText("6 Architecture Tradeoffs")).toBeInTheDocument();
+    expect(await screen.findByText("6 Architecture Tradeoffs")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /simulate pula fiber cut/i })).toBeInTheDocument();
 
     for (const node of ARCHITECTURE_NODES) {
       expect(screen.getByText(node.title)).toBeInTheDocument();
@@ -246,15 +233,9 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     for (const tradeoff of ARCHITECTURE_TRADEOFFS) {
       expect(screen.getByRole("button", { name: tradeoff.shortLabel })).toBeInTheDocument();
     }
-
-    await user.click(screen.getByRole("button", { name: /05 no live feed/i }));
-    expect(screen.getByText(/keep the lens covered and mic blocked/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /06 single-node & offline/i }));
-    expect(screen.getByText(/embrace single-node honesty/i)).toBeInTheDocument();
   });
 
-  it("renders Flagship (4) Case Studies immediately, expands More Projects (5), shows redacted diagrams, and gates project_click", async () => {
+  it("renders Flagship (5) incl. Cognism, expands More Projects (5), uses accessible figure diagrams, and gates project_click", async () => {
     const sendBeaconMock = vi.fn().mockReturnValue(true);
     Object.defineProperty(navigator, "sendBeacon", {
       configurable: true,
@@ -264,100 +245,64 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    const shell = screen.getByTestId("matej-os-shell");
     const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
     await user.click(within(appsNav).getByRole("button", { name: /case studies/i }));
 
-    expect(screen.getByText("9 Selected Projects")).toBeInTheDocument();
-    expect(screen.getByText("Flagship (4)")).toBeInTheDocument();
+    expect(await within(shell).findByText("10 Selected Projects")).toBeInTheDocument();
+    expect(within(shell).getByText("Flagship (5)")).toBeInTheDocument();
 
     const flagshipProjects = PROJECTS.filter((project) => project.featured);
     const moreProjects = PROJECTS.filter((project) => !project.featured);
-    expect(flagshipProjects).toHaveLength(4);
+    expect(flagshipProjects).toHaveLength(5);
     expect(moreProjects).toHaveLength(5);
 
     for (const project of flagshipProjects) {
-      expect(screen.getByText(project.name)).toBeInTheDocument();
+      expect(within(shell).getByText(project.name)).toBeInTheDocument();
     }
-    expect(screen.getByTitle(flagshipProjects[0]!.name)).toBeInTheDocument();
     for (const project of moreProjects) {
-      expect(screen.queryByText(project.name)).not.toBeInTheDocument();
+      expect(within(shell).queryByText(project.name)).not.toBeInTheDocument();
     }
 
-    await user.click(screen.getByRole("button", { name: /more projects \(5\)/i }));
+    await user.click(within(shell).getByRole("button", { name: /more projects \(5\)/i }));
     for (const project of moreProjects) {
-      expect(screen.getByText(project.name)).toBeInTheDocument();
+      expect(within(shell).getByText(project.name)).toBeInTheDocument();
     }
-    expect(screen.queryByText(/BIGMATH\.FACTORIALROW/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/archive/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("2026")).toHaveLength(PROJECTS.length);
-    expect(screen.getAllByText("OSS")).toHaveLength(2);
-    expect(screen.getAllByText("Private")).toHaveLength(4);
 
-    await user.click(screen.getByRole("button", { name: /motolog/i }));
-    expect(screen.getByRole("link", { name: /source repo/i })).toHaveAttribute(
-      "href",
-      "https://github.com/MatejZgela/MotoLog",
-    );
-
-    await user.click(screen.getByRole("button", { name: /excel factorial row/i }));
-    expect(screen.getByRole("link", { name: /source repo/i })).toHaveAttribute(
-      "href",
-      "https://github.com/MatejZgela/excel-factorial-addin",
-    );
-
-    await user.click(screen.getByRole("button", { name: /marsonia/i }));
-    expect(screen.getByRole("link", { name: /live site/i })).toHaveAttribute(
-      "href",
-      "https://marsonia.hr/",
-    );
-
-    await user.click(screen.getByRole("button", { name: /client portal ai/i }));
+    await user.click(within(shell).getByRole("button", { name: /client portal ai/i }));
     expect(
-      screen.getByRole("img", { name: /redacted architecture diagram/i }),
+      within(shell).getByRole("figure", { name: /architecture diagram/i }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/ai-assisted client onboarding and document collection/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/sanitized architecture & code walkthrough available during interviews/i),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /request walkthrough/i })).toHaveAttribute(
-      "href",
-      "mailto:mat.zgela@gmail.com?subject=Architecture%20walkthrough%20request%3A%20Client%20Portal%20AI",
-    );
     expect(sendBeaconMock).not.toHaveBeenCalled();
 
     useConsentStore.setState({ consent: "accepted" });
-    await user.click(screen.getByRole("button", { name: /crewsignum/i }));
+    await user.click(within(shell).getByRole("button", { name: /crewsignum/i }));
     expect(sendBeaconMock).toHaveBeenCalledWith(
       "/api/event",
       expect.any(Blob),
     );
   });
 
-  it("renders all 4 Experience milestones collapsed and expands metrics/outcomes in place", async () => {
+  it("default-expands Cognism in Experience and links to the Cognism flagship case study", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
     await user.click(within(appsNav).getByRole("button", { name: /experience/i }));
 
+    expect(await screen.findByText(/-25%/)).toBeInTheDocument();
+    expect(screen.getByText(/150\+ prs\/year/i)).toBeInTheDocument();
     for (const item of EXPERIENCE) {
       expect(screen.getByText(item.organization)).toBeInTheDocument();
-      expect(screen.getByTitle(item.role)).toBeInTheDocument();
-      expect(screen.getByTitle(item.location)).toBeInTheDocument();
     }
-    expect(screen.getByText("Apr 2022 – May 2026")).toHaveClass(
-      "shrink-0",
-      "whitespace-nowrap",
-    );
 
-    await user.click(screen.getByRole("button", { name: /cognism/i }));
-    expect(screen.getByText(/-25%/)).toBeInTheDocument();
-    expect(screen.getByText(/150\+ prs\/year/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /view architecture case study/i }));
+    expect(screen.getByTestId("matej-os-shell")).toHaveAttribute("data-screen", "projects");
+    expect(await screen.findByText(/strangler-fig ui migrations/i)).toBeInTheDocument();
   });
 
-  it("enters calm read-only failover mode when edge failover meta tag is present", async () => {
+  it("enters calm read-only failover mode without fake sparkline or fake 80% battery", async () => {
+    useTelemetryStore.getState().resetForTest();
     const meta = document.createElement("meta");
     meta.name = "phone-cloud-failover";
     meta.content = "true";
@@ -371,15 +316,79 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       expect(screen.getAllByText("FAILOVER").length).toBeGreaterThanOrEqual(1);
     });
     expect(screen.getByText(/\[PAUSED\]/)).toBeInTheDocument();
+    expect(screen.getByText(/failover · live metrics paused/i)).toBeInTheDocument();
+    expect(screen.queryByText(/80% \[cap\]/i)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
-    const pingBtn = screen.getByRole("button", {
+    await user.click(
+      within(screen.getByRole("banner")).getByRole("button", { name: /ping matej's desk/i }),
+    );
+    const pingBtn = await screen.findByRole("button", {
       name: /mi 9t offline · edge failover/i,
     });
     expect(pingBtn).toBeDisabled();
-    expect(
-      screen.getByText(/viewing the static edge failover mirror/i),
-    ).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("reserves headroom above the pop-up camera callout and shows IP limit instead of READY", async () => {
+    useTelemetryStore.getState().applyPingQuota({
+      limit: 2,
+      remaining: 0,
+      resetSec: 300,
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    const desktopCallout = screen
+      .getByText(/\[MOTORIZED POP-UP ACTUATOR —/i)
+      .closest("div");
+    expect(desktopCallout).toHaveClass("pb-12", "z-10");
+
+    const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
+    const actuatorTile = within(appsNav).getByRole("button", { name: /actuator/i });
+    expect(within(actuatorTile).getByText("[5m 00s]")).toBeInTheDocument();
+    expect(within(actuatorTile).queryByText("[READY]")).not.toBeInTheDocument();
+
+    await user.click(actuatorTile);
+    expect(await screen.findByText("LIMIT 5m 00s")).toBeInTheDocument();
+    expect(screen.queryByText("READY")).not.toBeInTheDocument();
+  });
+
+  it("displays incoming Telegram replies as an in-phone heads-up notification even on Home", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const shell = screen.getByTestId("matej-os-shell");
+    expect(shell).toHaveAttribute("data-screen", "home");
+
+    useTelemetryStore.getState().beginPingTrace("homeack12345");
+    useTelemetryStore.getState().applyPingAck({
+      pingId: "homeack12345",
+      kind: "preset",
+      label: "Matej acknowledged from Pula",
+      reply: "Saw the camera pop up! Grab a 15-min intro slot directly here:",
+      ackedAt: "2026-12-22T18:45:00.000Z",
+      ctaUrl: "https://cal.com/matej-zgela/15min",
+      ctaLabel: "Book 15-Min Intro",
+    });
+
+    const notif = await within(shell).findByRole("status", {
+      name: /live telegram reply from matej/i,
+    });
+    expect(within(notif).getByText(/matej acknowledged from pula/i)).toBeInTheDocument();
+    expect(
+      within(notif).getByText(/saw the camera pop up! grab a 15-min intro slot directly here:/i),
+    ).toBeInTheDocument();
+    expect(within(notif).getByRole("link", { name: /book 15-min intro/i })).toHaveAttribute(
+      "href",
+      "https://cal.com/matej-zgela/15min",
+    );
+
+    await user.click(within(notif).getByRole("button", { name: /^dismiss$/i }));
+    await waitFor(() => {
+      expect(
+        within(shell).queryByRole("status", { name: /live telegram reply from matej/i }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

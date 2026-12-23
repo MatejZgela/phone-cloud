@@ -8,7 +8,7 @@ import {
   formatUptime,
 } from "../../lib/format";
 import { useConsentStore } from "../../stores/useConsentStore";
-import { useOsStore } from "../../stores/useOsStore";
+import { useOsStore, type OsScreen } from "../../stores/useOsStore";
 import { useTelemetryStore } from "../../stores/useTelemetryStore";
 import {
   ArchitectureIcon,
@@ -26,16 +26,15 @@ function buildMiniSparkline(values: readonly number[]): {
   linePath: string;
   areaPath: string;
 } {
+  if (values.length < 2) {
+    return { linePath: "", areaPath: "" };
+  }
   const width = 260;
   const height = 42;
-  const series =
-    values.length >= 2
-      ? values
-      : [0.18, 0.21, 0.19, 0.25, 0.22, 0.29, 0.24, 0.36, 0.28, 0.31];
-  const maxVal = Math.max(0.6, ...series);
+  const maxVal = Math.max(0.6, ...values);
 
-  const coords = series.map((val, idx) => {
-    const x = (idx / Math.max(1, series.length - 1)) * width;
+  const coords = values.map((val, idx) => {
+    const x = (idx / Math.max(1, values.length - 1)) * width;
     const norm = Math.min(1, Math.max(0, val / maxVal));
     const y = height - 5 - norm * (height - 10);
     return { x, y };
@@ -54,7 +53,11 @@ function buildMiniSparkline(values: readonly number[]): {
   return { linePath, areaPath };
 }
 
-export function HomeScreen() {
+interface HomeScreenProps {
+  readonly onPrefetchScreen?: (screen: OsScreen) => void;
+}
+
+export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
   const openApp = useOsStore((s) => s.openApp);
   const consent = useConsentStore((s) => s.consent);
 
@@ -63,55 +66,73 @@ export function HomeScreen() {
   const data = useTelemetryStore((s) => s.data);
   const loadHistory = useTelemetryStore((s) => s.loadHistory);
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
+  const ipPingsRemaining = useTelemetryStore((s) => s.ipPingsRemaining);
+  const ipRateLimitMessage = useTelemetryStore((s) => s.ipRateLimitMessage);
+  const ipRateLimitResetSec = useTelemetryStore((s) => s.ipRateLimitResetSec);
   const hardwareCameraPhase = useTelemetryStore((s) => s.hardwareCameraPhase);
 
   const { linePath, areaPath } = buildMiniSparkline(loadHistory);
 
   const batteryTemp = data ? formatBatteryTemp(data.batteryTempC) : "—";
   const ramText = data
-    ? `${((data.memUsedPct / 100) * 6).toFixed(2)} / 6 GB`
-    : "— / 6 GB";
+    ? typeof data.memTotalGb === "number" && data.memTotalGb > 0
+      ? `${((data.memUsedPct / 100) * data.memTotalGb).toFixed(2)} / ${data.memTotalGb} GB`
+      : `${data.memUsedPct}% RAM`
+    : "—";
   const uptimeText = data ? formatUptime(data.uptimeSec) : "—";
-  const batteryText = data ? `${formatBatteryPct(data.batteryPct)} CAP` : "80% CAP";
+  const batteryText =
+    data && data.batteryPct !== null ? `${formatBatteryPct(data.batteryPct)} CAP` : "N/A";
 
   const liveBadgeText = failoverMode
     ? "FAILOVER"
     : status === "live"
       ? "LIVE"
-      : status === "offline"
-        ? "OFFLINE"
-        : "SYNC";
+      : status === "snapshot"
+        ? "SNAP"
+        : status === "offline"
+          ? "OFFLINE"
+          : "SYNC";
   const liveBadgeDot = failoverMode
     ? "bg-amber-500"
     : status === "live"
       ? "bg-emerald-500 animate-pulse"
-      : status === "offline"
-        ? "bg-rose-500"
-        : "bg-amber-500";
+      : status === "snapshot"
+        ? "bg-amber-400"
+        : status === "offline"
+          ? "bg-rose-500"
+          : "bg-amber-500";
   const liveBadgeColor = failoverMode
     ? "text-amber-400"
     : status === "live"
       ? "text-emerald-400"
-      : status === "offline"
-        ? "text-rose-400"
-        : "text-amber-400";
+      : status === "snapshot"
+        ? "text-amber-300"
+        : status === "offline"
+          ? "text-rose-400"
+          : "text-amber-400";
 
   const isCameraMoving =
     !failoverMode &&
     (hardwareCameraPhase === "intent_sent" || hardwareCameraPhase === "motor_up");
+  const isIpLimited =
+    !failoverMode && (ipRateLimitMessage !== null || ipPingsRemaining === 0);
   const actuatorTag = failoverMode
     ? "[PAUSED]"
     : isCameraMoving
       ? "[LIVE]"
       : cooldownDisplaySec > 0
         ? `[${formatCooldown(cooldownDisplaySec)}]`
-        : "[READY]";
+        : isIpLimited
+          ? ipRateLimitResetSec > 0
+            ? `[${formatCooldown(ipRateLimitResetSec)}]`
+            : "[LIMIT]"
+          : "[READY]";
 
   const actuatorTagClass = failoverMode
     ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
     : isCameraMoving
       ? "border-rose-500/45 bg-rose-500/15 text-rose-300"
-      : cooldownDisplaySec > 0
+      : cooldownDisplaySec > 0 || isIpLimited
         ? "border-amber-500/35 bg-amber-500/10 text-amber-300"
         : "border-amber-500/45 bg-amber-500/15 text-amber-300 shadow-[0_0_10px_rgba(217,147,53,0.18)]";
 
@@ -122,13 +143,18 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={() => openApp("about")}
+          onPointerEnter={() => onPrefetchScreen?.("about")}
+          onFocus={() => onPrefetchScreen?.("about")}
           aria-label="Open full bio for Matej Žgela"
           className="group w-full cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-left transition-colors hover:border-emerald-500/40"
         >
           <div className="flex items-baseline justify-between gap-2">
-            <h1 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+            <h1 className="text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:hidden">
               {PROFILE.name.toUpperCase()}
             </h1>
+            <p className="hidden text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:block">
+              {PROFILE.name.toUpperCase()}
+            </p>
             <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-emerald-400">
               Pula, HR
             </span>
@@ -136,7 +162,7 @@ export function HomeScreen() {
           <p className="text-[11px] font-medium text-[var(--text-secondary)]">
             {PROFILE.role}
           </p>
-          <p className="mt-0.5 truncate font-mono text-[8.5px] text-[var(--text-muted)]">
+          <p className="mt-0.5 truncate font-mono text-[9px] text-[var(--text-muted)]">
             {PROFILE.primaryStack}
           </p>
           <p className="mt-0.5 truncate font-mono text-[9px] text-emerald-400/90">
@@ -157,6 +183,8 @@ export function HomeScreen() {
       <button
         type="button"
         onClick={() => openApp("telemetry")}
+        onPointerEnter={() => onPrefetchScreen?.("telemetry")}
+        onFocus={() => onPrefetchScreen?.("telemetry")}
         aria-label="Open Telemetry Dashboard"
         className="group w-full shrink-0 cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-left transition-colors hover:border-emerald-500/40"
       >
@@ -183,15 +211,31 @@ export function HomeScreen() {
           <line x1="0" y1="10" x2="260" y2="10" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" />
           <line x1="0" y1="21" x2="260" y2="21" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" />
           <line x1="0" y1="32" x2="260" y2="32" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" />
-          {areaPath ? <path d={areaPath} fill="#10b981" fillOpacity="0.16" /> : null}
-          <path
-            d={linePath}
-            fill="none"
-            stroke="#10b981"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {linePath ? (
+            <>
+              {areaPath ? <path d={areaPath} fill="#10b981" fillOpacity="0.16" /> : null}
+              <path
+                d={linePath}
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </>
+          ) : (
+            <text
+              x="130"
+              y="24"
+              textAnchor="middle"
+              fill={failoverMode ? "#f59e0b" : "#8b949e"}
+              fontSize="8"
+              fontFamily="JetBrains Mono, monospace"
+              letterSpacing="1"
+            >
+              {failoverMode ? "FAILOVER · LIVE METRICS PAUSED" : "ACQUIRING STREAM…"}
+            </text>
+          )}
         </svg>
 
         <div className="mt-1 flex items-center justify-between gap-1 border-t border-[var(--border-hairline)] pt-1 font-mono text-[9px] tabular-nums text-[var(--text-secondary)]">
@@ -201,7 +245,9 @@ export function HomeScreen() {
           <span className="text-white/20">•</span>
           <span className="truncate">{uptimeText}</span>
           <span className="text-white/20">•</span>
-          <span className="text-emerald-400">{batteryText}</span>
+          <span className={data && data.batteryPct !== null ? "text-emerald-400" : "text-[var(--text-muted)]"}>
+            {batteryText}
+          </span>
         </div>
       </button>
 
@@ -214,6 +260,8 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={() => openApp("actuator")}
+          onPointerEnter={() => onPrefetchScreen?.("actuator")}
+          onFocus={() => onPrefetchScreen?.("actuator")}
           className="flex min-h-[48px] cursor-pointer flex-col justify-between rounded-xl border border-amber-500/30 bg-[var(--bg-card)] p-2.5 text-left transition-colors hover:border-amber-400/60"
         >
           <div className="flex items-start justify-between">
@@ -235,6 +283,8 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={() => openApp("architecture")}
+          onPointerEnter={() => onPrefetchScreen?.("architecture")}
+          onFocus={() => onPrefetchScreen?.("architecture")}
           className="flex min-h-[48px] cursor-pointer flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-left transition-colors hover:border-white/25"
         >
           <div className="flex items-start justify-between">
@@ -254,6 +304,8 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={() => openApp("projects")}
+          onPointerEnter={() => onPrefetchScreen?.("projects")}
+          onFocus={() => onPrefetchScreen?.("projects")}
           className="flex min-h-[48px] cursor-pointer flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-left transition-colors hover:border-white/25"
         >
           <div className="flex items-start justify-between">
@@ -275,6 +327,8 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={() => openApp("experience")}
+          onPointerEnter={() => onPrefetchScreen?.("experience")}
+          onFocus={() => onPrefetchScreen?.("experience")}
           className="flex min-h-[48px] cursor-pointer flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-left transition-colors hover:border-white/25"
         >
           <div className="flex items-start justify-between">
@@ -336,6 +390,7 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={() => openApp("privacy")}
+          onPointerEnter={() => onPrefetchScreen?.("privacy")}
           className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)]/60 px-2.5 py-1 font-mono text-[9.5px] text-[var(--text-muted)] transition-colors hover:border-white/20 hover:text-[var(--text-primary)]"
         >
           <span className="inline-flex items-center gap-1.5">

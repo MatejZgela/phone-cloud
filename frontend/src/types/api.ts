@@ -5,6 +5,7 @@ export const DEFAULT_COOLDOWN_SEC = 60;
 export type TelemetryConnectionStatus =
   | "connecting"
   | "live"
+  | "snapshot"
   | "reconnecting"
   | "offline";
 
@@ -15,24 +16,41 @@ export type CameraPhase =
   | "home_return"
   | "error";
 
+export type PingIntent = "testing" | "hiring";
+
+export interface PopCount {
+  pop: string;
+  count: number;
+}
+
 export interface TelemetryPayload {
   device: string;
   uptimeSec: number;
   loadAvg1m: number;
   memUsedPct: number;
+  memTotalGb?: number;
   batteryPct: number | null;
   batteryTempC: number | null;
   batteryStatus: string;
+  batteryHealth?: string | null;
+  batteryPlugged?: string | null;
   totalPings: number;
   cooldownRemainingSec: number;
   cameraBusy?: boolean;
   cameraPhase?: CameraPhase;
+  activeStreams?: number;
+  maxStreams?: number;
+  activePops?: PopCount[];
+  activePingPop?: string | null;
+  recentLoadHistory?: number[];
+  mode?: "snapshot";
 }
 
 export interface PingDeskRequest {
   sender?: string;
   note?: string;
   pingId?: string;
+  intent?: PingIntent;
 }
 
 export type PingTraceStage =
@@ -58,7 +76,93 @@ export interface PingAckEvent {
   kind: "preset" | "custom";
   label: string;
   reply: string;
+  publicReply?: string;
   ackedAt: string;
+  ctaUrl?: string;
+  ctaLabel?: string;
+  ackSignatureB64?: string;
+}
+
+export interface ActuationReceipt {
+  v: number;
+  seq: number;
+  pingId: string;
+  ts: string;
+  edgePop: string;
+  amLaunchMs: number | null;
+  amConfirmed: boolean | null;
+  holdMs: number;
+  totalMs: number;
+  currentDeltaMa: number | null;
+  batteryTempC: number | null;
+  uptimeSec: number;
+  prevHash: string;
+}
+
+export interface LedgerEntry {
+  seq: number;
+  pingId: string | null;
+  edgePop: string;
+  prevHash: string;
+  entryHash: string;
+  receipt: ActuationReceipt | null;
+  receiptJson: string;
+  signatureB64: string;
+  ackedAt: string | null;
+  ackSignatureB64: string | null;
+}
+
+export interface LedgerResponse {
+  pubkeyFingerprint: string;
+  keyStorage: string;
+  entries: LedgerEntry[];
+}
+
+export interface TelemetryHistorySample {
+  ts: number;
+  loadAvg1m: number;
+  memUsedPct: number;
+  batteryPct: number | null;
+  batteryTempC: number | null;
+}
+
+export interface BootEventEntry {
+  id: number;
+  startedAt: string;
+  osUptimeSec: number;
+  release: string | null;
+  kind: string;
+}
+
+export interface TelemetryHistoryResponse {
+  window: "24h" | "7d";
+  samples: TelemetryHistorySample[];
+  bootEvents: BootEventEntry[];
+  pingTimestamps: string[];
+}
+
+export interface XrayResponse {
+  node: string;
+  edgePop: string;
+  dbLatencyMs: number;
+  totalServerMs: number;
+  eventLoopLagMs: { p50: number; p99: number };
+  heapUsedMb: number;
+  heapLimitMb: number;
+  sqlitePages: number;
+  sqliteFreePages: number;
+  sqliteSizeKb: number;
+  activeStreams: number;
+  maxStreams: number;
+  activePops: PopCount[];
+  nodeVersion: string;
+  release: string;
+}
+
+export interface PingQuota {
+  limit: number;
+  remaining: number;
+  resetSec: number;
 }
 
 export interface PingDeskSuccessResponse {
@@ -67,11 +171,19 @@ export interface PingDeskSuccessResponse {
   pingId?: string;
   telegramSent?: boolean;
   trace?: PingTraceEvent[];
+  receipt?: ActuationReceipt;
+  receiptJson?: string;
+  entryHash?: string;
+  prevHash?: string;
+  signatureB64?: string;
+  pubkeyFingerprint?: string;
+  ipQuota?: PingQuota;
 }
 
 export interface PingDeskRateLimitResponse {
   error: string;
   retryAfterSec?: number;
+  ipQuota?: PingQuota;
 }
 
 export interface PingDeskErrorResponse {
@@ -87,8 +199,16 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function isOptionalFiniteNumber(value: unknown): value is number | undefined {
+  return value === undefined || isFiniteNumber(value);
+}
+
 function isNullableFiniteNumber(value: unknown): value is number | null {
   return value === null || isFiniteNumber(value);
+}
+
+function isOptionalNullableString(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || typeof value === "string";
 }
 
 const CAMERA_PHASES = new Set<string>([
@@ -110,6 +230,23 @@ function isOptionalCameraPhase(value: unknown): value is CameraPhase | undefined
   );
 }
 
+function isOptionalPopCounts(value: unknown): value is PopCount[] | undefined {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  return value.every(
+    (item) =>
+      isRecord(item) &&
+      typeof item.pop === "string" &&
+      isFiniteNumber(item.count),
+  );
+}
+
+function isOptionalNumberArray(value: unknown): value is number[] | undefined {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  return value.every((item) => isFiniteNumber(item));
+}
+
 export function isTelemetryPayload(value: unknown): value is TelemetryPayload {
   if (!isRecord(value)) return false;
 
@@ -118,13 +255,22 @@ export function isTelemetryPayload(value: unknown): value is TelemetryPayload {
     isFiniteNumber(value.uptimeSec) &&
     isFiniteNumber(value.loadAvg1m) &&
     isFiniteNumber(value.memUsedPct) &&
+    isOptionalFiniteNumber(value.memTotalGb) &&
     isNullableFiniteNumber(value.batteryPct) &&
     isNullableFiniteNumber(value.batteryTempC) &&
     typeof value.batteryStatus === "string" &&
+    isOptionalNullableString(value.batteryHealth) &&
+    isOptionalNullableString(value.batteryPlugged) &&
     isFiniteNumber(value.totalPings) &&
     isFiniteNumber(value.cooldownRemainingSec) &&
     isOptionalBoolean(value.cameraBusy) &&
-    isOptionalCameraPhase(value.cameraPhase)
+    isOptionalCameraPhase(value.cameraPhase) &&
+    isOptionalFiniteNumber(value.activeStreams) &&
+    isOptionalFiniteNumber(value.maxStreams) &&
+    isOptionalPopCounts(value.activePops) &&
+    isOptionalNullableString(value.activePingPop) &&
+    isOptionalNumberArray(value.recentLoadHistory) &&
+    (value.mode === undefined || value.mode === "snapshot")
   );
 }
 
@@ -155,6 +301,28 @@ export function isPingTraceEvent(value: unknown): value is PingTraceEvent {
   );
 }
 
+export function isSafeHttpsUrl(value: string | undefined): value is string {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function isPingQuota(value: unknown): value is PingQuota {
+  if (!isRecord(value)) return false;
+  return (
+    isFiniteNumber(value.limit) &&
+    value.limit >= 1 &&
+    isFiniteNumber(value.remaining) &&
+    value.remaining >= 0 &&
+    isFiniteNumber(value.resetSec) &&
+    value.resetSec >= 0
+  );
+}
+
 export function isPingAckEvent(value: unknown): value is PingAckEvent {
   if (!isRecord(value)) return false;
 
@@ -164,7 +332,41 @@ export function isPingAckEvent(value: unknown): value is PingAckEvent {
     (value.kind === "preset" || value.kind === "custom") &&
     typeof value.label === "string" &&
     typeof value.reply === "string" &&
-    typeof value.ackedAt === "string"
+    typeof value.ackedAt === "string" &&
+    (value.publicReply === undefined || typeof value.publicReply === "string") &&
+    (value.ctaUrl === undefined ||
+      (typeof value.ctaUrl === "string" && isSafeHttpsUrl(value.ctaUrl))) &&
+    (value.ctaLabel === undefined || typeof value.ctaLabel === "string") &&
+    (value.ackSignatureB64 === undefined || typeof value.ackSignatureB64 === "string")
+  );
+}
+
+export function isXrayResponse(value: unknown): value is XrayResponse {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.node === "string" &&
+    typeof value.edgePop === "string" &&
+    isFiniteNumber(value.dbLatencyMs) &&
+    isFiniteNumber(value.totalServerMs) &&
+    isRecord(value.eventLoopLagMs) &&
+    isFiniteNumber(value.eventLoopLagMs.p50) &&
+    isFiniteNumber(value.eventLoopLagMs.p99) &&
+    isFiniteNumber(value.heapUsedMb) &&
+    isFiniteNumber(value.heapLimitMb) &&
+    isFiniteNumber(value.sqlitePages) &&
+    isFiniteNumber(value.sqliteSizeKb) &&
+    isFiniteNumber(value.activeStreams) &&
+    isFiniteNumber(value.maxStreams)
+  );
+}
+
+export function isTelemetryHistoryResponse(value: unknown): value is TelemetryHistoryResponse {
+  if (!isRecord(value)) return false;
+  return (
+    (value.window === "24h" || value.window === "7d") &&
+    Array.isArray(value.samples) &&
+    Array.isArray(value.bootEvents) &&
+    Array.isArray(value.pingTimestamps)
   );
 }
 

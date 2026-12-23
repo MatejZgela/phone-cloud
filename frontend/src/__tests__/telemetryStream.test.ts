@@ -214,4 +214,34 @@ describe("telemetryStream", () => {
 
     release();
   });
+
+  it("syncs ping_quota SSE events, counts down ipRateLimitResetSec, and restores quota at zero", () => {
+    const release = acquireTelemetryStream();
+    const instance = MockEventSource.instances[0];
+    expect(instance).toBeDefined();
+
+    instance?.emitNamedEvent("ping_quota", {
+      limit: 2,
+      remaining: 0,
+      resetSec: 3,
+    });
+
+    const lockedState = useTelemetryStore.getState();
+    expect(lockedState.ipPingsLimit).toBe(2);
+    expect(lockedState.ipPingsRemaining).toBe(0);
+    expect(lockedState.ipRateLimitResetSec).toBe(3);
+    expect(lockedState.ipRateLimitMessage).toBeTruthy();
+
+    vi.advanceTimersByTime(2000);
+    expect(useTelemetryStore.getState().ipRateLimitResetSec).toBe(1);
+    expect(useTelemetryStore.getState().ipPingsRemaining).toBe(0);
+
+    vi.advanceTimersByTime(1000);
+    const unlockedState = useTelemetryStore.getState();
+    expect(unlockedState.ipRateLimitResetSec).toBe(0);
+    expect(unlockedState.ipPingsRemaining).toBe(2);
+    expect(unlockedState.ipRateLimitMessage).toBeNull();
+
+    release();
+  });
 });

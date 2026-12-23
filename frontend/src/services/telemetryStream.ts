@@ -1,8 +1,9 @@
 import { captureUnexpectedError } from "../instrument";
-import { isEdgeFailoverMode } from "../lib/failover";
+import { isEdgeFailoverDrill, isEdgeFailoverMode } from "../lib/failover";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
 import {
   isPingAckEvent,
+  isPingQuota,
   isPingTraceEvent,
   isTelemetryPayload,
   parseJsonSafely,
@@ -11,12 +12,15 @@ import {
 const BASE_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30_000;
 const JITTER_MS = 400;
+const SNAPSHOT_POLL_MS = 5000;
 
 let activeSubscribers = 0;
 let source: EventSource | null = null;
 let pingTraceHandler: ((event: Event) => void) | null = null;
 let pingAckHandler: ((event: Event) => void) | null = null;
+let pingQuotaHandler: ((event: Event) => void) | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let snapshotTimer: ReturnType<typeof setInterval> | null = null;
 let cooldownTicker: ReturnType<typeof setInterval> | null = null;
 let listenersAttached = false;
 let attemptCount = 0;
@@ -34,6 +38,54 @@ function clearReconnectTimer(): void {
   }
 }
 
+function stopSnapshotPolling(): void {
+  if (snapshotTimer !== null) {
+    clearInterval(snapshotTimer);
+    snapshotTimer = null;
+  }
+}
+
+async function fetchSnapshotFallback(): Promise<boolean> {
+  if (typeof fetch !== "function" || activeSubscribers <= 0) return false;
+  try {
+    const res = await fetch("/api/telemetry/snapshot", { cache: "no-store" });
+    if (!res.ok) return false;
+    const raw = await res.text();
+    const parsed = parseJsonSafely(raw);
+    if (!isTelemetryPayload(parsed)) return false;
+    useTelemetryStore.getState().recordWireFrame("snapshot", raw);
+    useTelemetryStore.getState().applyTelemetry(parsed, "snapshot");
+    if (useTelemetryStore.getState().ipPingsLimit === null) {
+      try {
+        const statusRes = await fetch("/api/ping-status", { cache: "no-store" });
+        if (statusRes.ok) {
+          const statusRaw = await statusRes.text();
+          const statusParsed = parseJsonSafely(statusRaw);
+          if (isPingQuota(statusParsed)) {
+            useTelemetryStore.getState().applyPingQuota(statusParsed);
+          }
+        }
+      } catch {
+        // Ignore optional ping-status fetch failures during snapshot fallback
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function startSnapshotPolling(): void {
+  if (snapshotTimer !== null || activeSubscribers <= 0) return;
+  snapshotTimer = setInterval(() => {
+    if (activeSubscribers <= 0 || source !== null) {
+      stopSnapshotPolling();
+      return;
+    }
+    void fetchSnapshotFallback();
+  }, SNAPSHOT_POLL_MS);
+}
+
 function closeEventSource(): void {
   if (source !== null) {
     if (typeof source.removeEventListener === "function") {
@@ -43,9 +95,13 @@ function closeEventSource(): void {
       if (pingAckHandler) {
         source.removeEventListener("ping_ack", pingAckHandler);
       }
+      if (pingQuotaHandler) {
+        source.removeEventListener("ping_quota", pingQuotaHandler);
+      }
     }
     pingTraceHandler = null;
     pingAckHandler = null;
+    pingQuotaHandler = null;
     source.onmessage = null;
     source.onerror = null;
     source.close();
@@ -57,7 +113,7 @@ function startCooldownTicker(): void {
   if (cooldownTicker !== null) return;
   cooldownTicker = setInterval(() => {
     const state = useTelemetryStore.getState();
-    if (state.cooldownDisplaySec > 0) {
+    if (state.cooldownDisplaySec > 0 || state.ipRateLimitResetSec > 0) {
       state.tickCooldown();
     }
   }, 1000);
@@ -75,15 +131,27 @@ function scheduleReconnect(): void {
   if (activeSubscribers <= 0) return;
 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    stopSnapshotPolling();
     useTelemetryStore.getState().setStatus("offline");
     return;
   }
 
-  useTelemetryStore.getState().setStatus("reconnecting");
+  const currentStatus = useTelemetryStore.getState().status;
+  if (currentStatus !== "snapshot") {
+    useTelemetryStore.getState().setStatus("reconnecting");
+  }
   useTelemetryStore.getState().setReconnectAttempt(attemptCount + 1);
 
   const delayMs = computeBackoffMs(attemptCount);
   attemptCount += 1;
+
+  if (attemptCount >= 2 && snapshotTimer === null) {
+    void fetchSnapshotFallback().then((ok) => {
+      if (ok && source === null && activeSubscribers > 0) {
+        startSnapshotPolling();
+      }
+    });
+  }
 
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
@@ -96,7 +164,7 @@ function connectStream(): void {
 
   if (isEdgeFailoverMode()) {
     const failoverStore = useTelemetryStore.getState();
-    failoverStore.setFailoverMode(true);
+    failoverStore.setFailoverMode(true, isEdgeFailoverDrill());
     failoverStore.setStatus("offline");
     return;
   }
@@ -107,7 +175,9 @@ function connectStream(): void {
   }
 
   const store = useTelemetryStore.getState();
-  store.setStatus(attemptCount > 0 ? "reconnecting" : "connecting");
+  if (store.status !== "snapshot") {
+    store.setStatus(attemptCount > 0 ? "reconnecting" : "connecting");
+  }
 
   const nextSource = new EventSource("/api/telemetry");
   source = nextSource;
@@ -122,7 +192,10 @@ function connectStream(): void {
     }
 
     attemptCount = 0;
-    useTelemetryStore.getState().applyTelemetry(parsed);
+    stopSnapshotPolling();
+    const s = useTelemetryStore.getState();
+    s.recordWireFrame("message", event.data);
+    s.applyTelemetry(parsed, "live");
   };
 
   if (typeof nextSource.addEventListener === "function") {
@@ -131,7 +204,9 @@ function connectStream(): void {
       if (typeof data !== "string") return;
       const parsed = parseJsonSafely(data);
       if (isPingTraceEvent(parsed)) {
-        useTelemetryStore.getState().appendPingTrace(parsed);
+        const s = useTelemetryStore.getState();
+        s.recordWireFrame("ping_trace", data);
+        s.appendPingTrace(parsed);
       }
     };
 
@@ -140,12 +215,26 @@ function connectStream(): void {
       if (typeof data !== "string") return;
       const parsed = parseJsonSafely(data);
       if (isPingAckEvent(parsed)) {
-        useTelemetryStore.getState().applyPingAck(parsed);
+        const s = useTelemetryStore.getState();
+        s.recordWireFrame("ping_ack", data);
+        s.applyPingAck(parsed);
+      }
+    };
+
+    pingQuotaHandler = (event: Event) => {
+      const data = (event as MessageEvent<string>).data;
+      if (typeof data !== "string") return;
+      const parsed = parseJsonSafely(data);
+      if (isPingQuota(parsed)) {
+        const s = useTelemetryStore.getState();
+        s.recordWireFrame("ping_quota", data);
+        s.applyPingQuota(parsed);
       }
     };
 
     nextSource.addEventListener("ping_trace", pingTraceHandler);
     nextSource.addEventListener("ping_ack", pingAckHandler);
+    nextSource.addEventListener("ping_quota", pingQuotaHandler);
   }
 
   nextSource.onerror = () => {
@@ -158,12 +247,14 @@ function handleBrowserOnline(): void {
   if (activeSubscribers <= 0) return;
   attemptCount = 0;
   clearReconnectTimer();
+  stopSnapshotPolling();
   closeEventSource();
   connectStream();
 }
 
 function handleBrowserOffline(): void {
   clearReconnectTimer();
+  stopSnapshotPolling();
   closeEventSource();
   useTelemetryStore.getState().setStatus("offline");
 }
@@ -196,6 +287,7 @@ export function acquireTelemetryStream(): () => void {
 
     if (activeSubscribers === 0) {
       clearReconnectTimer();
+      stopSnapshotPolling();
       closeEventSource();
       detachNetworkListeners();
       stopCooldownTicker();
@@ -207,6 +299,7 @@ export function acquireTelemetryStream(): () => void {
 export function resetTelemetryStreamForTest(): void {
   activeSubscribers = 0;
   clearReconnectTimer();
+  stopSnapshotPolling();
   closeEventSource();
   detachNetworkListeners();
   stopCooldownTicker();

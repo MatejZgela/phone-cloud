@@ -1,8 +1,14 @@
-import { ABOUT_PROFILE, PROFILE } from "../../data/profile";
+import {
+  ABOUT_PROFILE,
+  BOOKING_URL,
+  HIRING_SPECS,
+  PROFILE,
+} from "../../data/profile";
 import { trackEvent } from "../../lib/analytics";
 import { useOsStore } from "../../stores/useOsStore";
 import {
   BriefcaseIcon,
+  CalendarIcon,
   DownloadIcon,
   FolderStackIcon,
   GitHubIcon,
@@ -31,12 +37,25 @@ export function AboutScreen() {
         <p className="mt-0.5 font-mono text-[9px] text-[var(--text-muted)]">
           {PROFILE.primaryStack}
         </p>
-        <p className="mt-1 font-mono text-[9.5px] text-[var(--text-muted)]">
-          {PROFILE.availabilityLabel}
-        </p>
         <p className="mt-0.5 font-mono text-[9.5px] text-emerald-400/90">
           {ABOUT_PROFILE.languages}
         </p>
+
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+          {HIRING_SPECS.map((spec) => (
+            <div
+              key={spec.label}
+              className="rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2 py-1"
+            >
+              <span className="block font-mono text-[8.5px] uppercase text-[var(--text-muted)]">
+                {spec.label}
+              </span>
+              <span className="block truncate text-[10px] font-semibold text-[var(--text-primary)]">
+                {spec.value}
+              </span>
+            </div>
+          ))}
+        </div>
 
         <div className="mt-2.5 space-y-2 border-t border-[var(--border-hairline)] pt-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
           {ABOUT_PROFILE.introParagraphs.map((paragraph) => (
@@ -84,6 +103,19 @@ export function AboutScreen() {
         </p>
 
         <div className="grid grid-cols-2 gap-1.5">
+          {BOOKING_URL ? (
+            <a
+              href={BOOKING_URL}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => trackEvent("external_link", "about-screen-book")}
+              className="col-span-2 flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-emerald-400/60 bg-emerald-600 px-2.5 py-2 font-mono text-[10.5px] font-semibold text-white transition-colors hover:bg-emerald-500"
+            >
+              <CalendarIcon className="h-3.5 w-3.5" />
+              <span>Book 15-Min Intro</span>
+            </a>
+          ) : null}
+
           <a
             href={PROFILE.cvPath}
             download={PROFILE.cvDownloadName}

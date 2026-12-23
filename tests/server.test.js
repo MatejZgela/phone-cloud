@@ -114,6 +114,7 @@ function setupTestApp(overrides = {}) {
   let cameraCalls = 0;
   const pingAlerts = [];
   const reportDigests = [];
+  const bookingAlerts = [];
 
   const instance = createApp({
     dbPath: ":memory:",
@@ -123,6 +124,8 @@ function setupTestApp(overrides = {}) {
     adminToken: "test-admin-secret-token",
     telegramPingToken: "bot1-token",
     telegramReportsToken: "bot2-token",
+    telegramBookingsToken: "bot3-token",
+    calWebhookSecret: "test-cal-webhook-secret",
     telegramChatId: "chat-123",
     getBatteryStatus: async () => ({
       percentage: 80,
@@ -140,6 +143,10 @@ function setupTestApp(overrides = {}) {
       reportDigests.push(text);
       return true;
     },
+    sendBookingAlert: async (text) => {
+      bookingAlerts.push(text);
+      return true;
+    },
     ...overrides,
   });
 
@@ -147,6 +154,7 @@ function setupTestApp(overrides = {}) {
     getCameraCalls: () => cameraCalls,
     pingAlerts,
     reportDigests,
+    bookingAlerts,
     ...instance,
     stop: () => {
       instance.close();
@@ -225,7 +233,20 @@ describe("Phone Cloud Backend", () => {
         body: {},
       });
       assert.equal(r1.status, 200);
+      assert.equal(r1.json().ipQuota.limit, 2);
+      assert.equal(r1.json().ipQuota.remaining, 1);
+      assert.ok(r1.json().ipQuota.resetSec >= 1);
       await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const statusMid = await inject(ipLimitCtx.app, {
+        method: "GET",
+        url: "/api/ping-status",
+      });
+      assert.equal(statusMid.status, 200);
+      assert.equal(statusMid.headers["cache-control"], "no-store");
+      assert.equal(statusMid.json().limit, 2);
+      assert.equal(statusMid.json().remaining, 1);
+      assert.ok(statusMid.json().resetSec >= 1);
 
       const r2 = await inject(ipLimitCtx.app, {
         method: "POST",
@@ -234,6 +255,7 @@ describe("Phone Cloud Backend", () => {
         body: {},
       });
       assert.equal(r2.status, 200);
+      assert.equal(r2.json().ipQuota.remaining, 0);
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       const r3 = await inject(ipLimitCtx.app, {
@@ -245,6 +267,9 @@ describe("Phone Cloud Backend", () => {
       assert.equal(r3.status, 429);
       assert.match(r3.json().error, /15 minutes/);
       assert.equal(r3.json().retryAfterSec, undefined);
+      assert.equal(r3.json().ipQuota.limit, 2);
+      assert.equal(r3.json().ipQuota.remaining, 0);
+      assert.ok(r3.json().ipQuota.resetSec >= 1);
     } finally {
       ipLimitCtx.stop();
     }
@@ -459,8 +484,11 @@ describe("Phone Cloud Backend", () => {
         ["INTENT_SENT", "MOTOR_UP", "HOME_RETURN", "TELEGRAM_OK"],
       );
 
+      await new Promise((resolve) => setTimeout(resolve, 15));
       const allSse = sseChunks.join("");
       assert.match(allSse, /event: ping_trace/);
+      assert.match(allSse, /event: ping_quota/);
+      assert.match(allSse, /"remaining":1/);
       assert.match(allSse, /"stage":"INTENT_SENT"/);
       assert.match(allSse, /"stage":"TELEGRAM_OK"/);
       assert.ok(!allSse.includes("Staff Eng"));
@@ -1004,5 +1032,332 @@ describe("Phone Cloud Backend", () => {
       httpsApi.headers["strict-transport-security"],
       "max-age=31536000; includeSubDomains",
     );
+  });
+
+  it("exposes memTotalGb, Server-Timing, /api/xray, /api/telemetry/snapshot, and immutable /assets caching", async () => {
+    const tmpPub = fs.mkdtempSync(path.join(os.tmpdir(), "phone-cloud-cache-"));
+    fs.mkdirSync(path.join(tmpPub, "assets"), { recursive: true });
+    fs.writeFileSync(path.join(tmpPub, "index.html"), "<html>ok</html>");
+    fs.writeFileSync(path.join(tmpPub, "assets", "app-abc123.js"), "console.log(1);");
+    const c = setupTestApp({ publicDir: tmpPub, disableHistorySampler: true });
+    try {
+      const assetRes = await inject(c.app, { method: "GET", url: "/assets/app-abc123.js" });
+      assert.equal(assetRes.status, 200);
+      assert.match(String(assetRes.headers["cache-control"] || ""), /immutable/i);
+
+      const xrayRes = await inject(c.app, {
+        method: "GET",
+        url: "/api/xray",
+        headers: { "cf-ray": "9123456789abcdef-LHR" },
+      });
+      assert.equal(xrayRes.status, 200);
+      assert.equal(xrayRes.headers["x-mi9t-node"], "sd730-pula");
+      assert.equal(xrayRes.headers["x-cf-edge-pop"], "LHR");
+      assert.match(String(xrayRes.headers["server-timing"] || ""), /db;dur=/);
+      assert.match(String(xrayRes.headers["server-timing"] || ""), /total;dur=/);
+      const xray = xrayRes.json();
+      assert.equal(xray.edgePop, "LHR");
+      assert.ok(xray.sqlitePages >= 1);
+
+      const snapRes = await inject(c.app, { method: "GET", url: "/api/telemetry/snapshot" });
+      assert.equal(snapRes.status, 200);
+      assert.match(String(snapRes.headers["cache-control"] || ""), /max-age=5/);
+      const snap = snapRes.json();
+      assert.equal(snap.mode, "snapshot");
+      assert.ok(snap.memTotalGb > 0);
+    } finally {
+      c.stop();
+      fs.rmSync(tmpPub, { recursive: true, force: true });
+    }
+  });
+
+  it("signs Ed25519 receipts, serves public JWK, omits PII from ledger, and supports booking CTA + [HIRING] intent", async () => {
+    const sentAlerts = [];
+    const cryptoCtx = setupTestApp({
+      bookingUrl: "https://cal.com/matej-zgela/15min",
+      disableHistorySampler: true,
+      sendPingAlert: async (text, meta) => {
+        sentAlerts.push({ text, meta });
+        return { ok: true, messageId: 9001 };
+      },
+    });
+    try {
+      const pingRes = await inject(cryptoCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-ray": "123456-FRA",
+        },
+        body: {
+          sender: "Secret Recruiter",
+          note: "Confidential phone",
+          pingId: "signedping1",
+          intent: "hiring",
+        },
+      });
+      assert.equal(pingRes.status, 200);
+      const body = pingRes.json();
+      assert.ok(body.entryHash);
+      assert.ok(body.signatureB64);
+      assert.equal(sentAlerts[0].text.startsWith("[HIRING] "), true);
+      assert.equal(sentAlerts[0].meta.replyMarkup.inline_keyboard.length, 2);
+
+      // Telegram booking callback emits server-hardcoded ctaUrl + sanitized publicReply
+      const bookRes = await cryptoCtx.handleTelegramUpdate({
+        callback_query: {
+          id: "cq-book",
+          from: { id: "chat-123" },
+          message: { chat: { id: "chat-123" }, message_id: 9001 },
+          data: "ack:signedping1:book",
+        },
+      });
+      assert.equal(bookRes.handled, true);
+      assert.equal(bookRes.presetKey, "book");
+
+      const jwkRes = await inject(cryptoCtx.app, {
+        method: "GET",
+        url: "/.well-known/phone-cloud-pubkey.jwk",
+      });
+      assert.equal(jwkRes.status, 200);
+      const jwk = jwkRes.json();
+      assert.equal(jwk.kty, "OKP");
+      assert.equal(jwk.crv, "Ed25519");
+
+      const ledgerRes = await inject(cryptoCtx.app, {
+        method: "GET",
+        url: "/api/ledger/recent",
+      });
+      assert.equal(ledgerRes.status, 200);
+      const ledgerText = ledgerRes.text;
+      assert.ok(!ledgerText.includes("Secret Recruiter"));
+      assert.ok(!ledgerText.includes("Confidential phone"));
+      const ledger = ledgerRes.json();
+      assert.equal(ledger.entries.length, 1);
+      assert.equal(ledger.entries[0].edgePop, "FRA");
+      assert.ok(ledger.entries[0].ackSignatureB64);
+
+      const nodeCrypto = await import("node:crypto");
+      const pubKey = nodeCrypto.createPublicKey({ key: jwk, format: "jwk" });
+      const verified = nodeCrypto.verify(
+        null,
+        Buffer.from(ledger.entries[0].receiptJson),
+        pubKey,
+        Buffer.from(ledger.entries[0].signatureB64, "base64"),
+      );
+      assert.equal(verified, true);
+    } finally {
+      cryptoCtx.stop();
+    }
+  });
+
+  it("flushes telemetry_samples, records boot_events, and serves /api/telemetry/history", async () => {
+    const histCtx = setupTestApp({ disableHistorySampler: true });
+    try {
+      histCtx.recordTelemetrySample({
+        loadAvg1m: 0.42,
+        memUsedPct: 48,
+        batteryPct: 80,
+        batteryTempC: 33.2,
+      });
+      const flushed = histCtx.flushTelemetrySamples();
+      assert.equal(flushed, 1);
+
+      const histRes = await inject(histCtx.app, {
+        method: "GET",
+        url: "/api/telemetry/history?window=24h",
+      });
+      assert.equal(histRes.status, 200);
+      const hist = histRes.json();
+      assert.equal(hist.window, "24h");
+      assert.equal(hist.samples.length, 1);
+      assert.equal(hist.samples[0].loadAvg1m, 0.42);
+      assert.ok(hist.bootEvents.length >= 1);
+    } finally {
+      histCtx.stop();
+    }
+  });
+
+  it("emits initial ping_quota SSE event on connect and broadcasts updated quota only to the same IP", async () => {
+    const quotaCtx = setupTestApp({ cooldownMs: 1, pingMaxPerWindow: 2 });
+
+    const openSse = (ip) => {
+      const socket = new PassThrough();
+      socket.remoteAddress = "127.0.0.1";
+      const req = new http.IncomingMessage(socket);
+      req.method = "GET";
+      req.url = "/api/telemetry";
+      req.headers = { host: "127.0.0.1:3000", "cf-connecting-ip": ip };
+      req.push(null);
+
+      const res = new http.ServerResponse(req);
+      const chunks = [];
+      res.write = (chunk) => {
+        if (chunk) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
+        }
+        return true;
+      };
+      quotaCtx.app(req, res);
+      return { req, res, chunks };
+    };
+
+    const clientA = openSse("203.0.113.50");
+    const clientB = openSse("203.0.113.60");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
+    try {
+      assert.match(clientA.chunks.join(""), /event: ping_quota\ndata: \{"limit":2,"remaining":2,"resetSec":0\}/);
+      assert.match(clientB.chunks.join(""), /event: ping_quota\ndata: \{"limit":2,"remaining":2,"resetSec":0\}/);
+
+      const pingRes = await inject(quotaCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "203.0.113.50",
+        },
+        body: {},
+      });
+      assert.equal(pingRes.status, 200);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      assert.match(clientA.chunks.join(""), /"remaining":1/);
+      assert.doesNotMatch(clientB.chunks.join(""), /"remaining":1/);
+    } finally {
+      clientA.req.emit("close");
+      clientA.res.end();
+      clientB.req.emit("close");
+      clientB.res.end();
+      quotaCtx.stop();
+    }
+  });
+
+  it("fails closed (503) on /api/webhooks/cal when CAL_WEBHOOK_SECRET is unset", async () => {
+    const uncfgCtx = setupTestApp({ calWebhookSecret: "" });
+    try {
+      const res = await inject(uncfgCtx.app, {
+        method: "POST",
+        url: "/api/webhooks/cal",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ triggerEvent: "PING" }),
+      });
+      assert.equal(res.status, 503);
+      assert.equal(res.headers["cache-control"], "no-store");
+      assert.equal(uncfgCtx.bookingAlerts.length, 0);
+    } finally {
+      uncfgCtx.stop();
+    }
+  });
+
+  it("rejects missing or invalid X-Cal-Signature-256 on /api/webhooks/cal with 401", async () => {
+    const rawBody = JSON.stringify({ triggerEvent: "PING" });
+    const missing = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/webhooks/cal",
+      headers: { "Content-Type": "application/json" },
+      body: rawBody,
+    });
+    assert.equal(missing.status, 401);
+
+    const nodeCrypto = await import("node:crypto");
+    const wrongSig = nodeCrypto
+      .createHmac("sha256", "wrong-secret")
+      .update(rawBody)
+      .digest("hex");
+    const invalid = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/webhooks/cal",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Cal-Signature-256": wrongSig,
+      },
+      body: rawBody,
+    });
+    assert.equal(invalid.status, 401);
+    assert.equal(ctx.bookingAlerts.length, 0);
+  });
+
+  it("verifies HMAC-SHA256 signatures and routes Cal.com events solely to Bot #3 without storing PII", async () => {
+    const nodeCrypto = await import("node:crypto");
+    const sign = (raw) =>
+      nodeCrypto
+        .createHmac("sha256", "test-cal-webhook-secret")
+        .update(raw)
+        .digest("hex");
+
+    // 1. PING event
+    const pingBody = JSON.stringify({ triggerEvent: "PING" });
+    const pingRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/webhooks/cal",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Cal-Signature-256": sign(pingBody),
+      },
+      body: pingBody,
+    });
+    assert.equal(pingRes.status, 200);
+    assert.deepEqual(pingRes.json(), { ok: true, event: "PING", notified: true });
+    assert.match(ctx.bookingAlerts[0], /Bookings Mi9T bot is live/i);
+
+    // 2. BOOKING_CREATED event (raw hex signature)
+    const createdBody = JSON.stringify({
+      triggerEvent: "BOOKING_CREATED",
+      payload: {
+        title: "15 Min Intro between Matej and Ana",
+        startTime: "2026-12-23T14:00:00.000Z",
+        attendees: [{ name: "Ana Kovac", email: "ana@example.com" }],
+        additionalNotes: "Senior Frontend role discussion",
+        metadata: { videoCallUrl: "https://app.cal.com/video/abc123" },
+      },
+    });
+    const createdRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/webhooks/cal",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Cal-Signature-256": sign(createdBody),
+      },
+      body: createdBody,
+    });
+    assert.equal(createdRes.status, 200);
+    assert.equal(createdRes.json().notified, true);
+    assert.match(ctx.bookingAlerts[1], /New Cal\.com Booking/);
+    assert.match(ctx.bookingAlerts[1], /Ana Kovac <ana@example\.com>/);
+    assert.match(ctx.bookingAlerts[1], /Senior Frontend role discussion/);
+    assert.match(ctx.bookingAlerts[1], /https:\/\/app\.cal\.com\/video\/abc123/);
+
+    // 3. BOOKING_CANCELLED event (optional sha256= prefix)
+    const cancelBody = JSON.stringify({
+      triggerEvent: "BOOKING_CANCELLED",
+      payload: {
+        title: "15 Min Intro between Matej and Ana",
+        startTime: "2026-12-23T14:00:00.000Z",
+        attendees: [{ name: "Ana Kovac", email: "ana@example.com" }],
+        cancellationReason: "Need to reschedule",
+      },
+    });
+    const cancelRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/webhooks/cal",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Cal-Signature-256": `sha256=${sign(cancelBody)}`,
+      },
+      body: cancelBody,
+    });
+    assert.equal(cancelRes.status, 200);
+    assert.match(ctx.bookingAlerts[2], /Cal\.com Booking Cancelled/);
+    assert.match(ctx.bookingAlerts[2], /Need to reschedule/);
+
+    // Strictly routed to Bot #3 only, zero camera actuations, zero PII in SQLite
+    assert.equal(ctx.bookingAlerts.length, 3);
+    assert.equal(ctx.pingAlerts.length, 0);
+    assert.equal(ctx.reportDigests.length, 0);
+    assert.equal(ctx.getCameraCalls(), 0);
+    assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM pings").get().c, 0);
+    assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM visits").get().c, 0);
+    assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM events").get().c, 0);
   });
 });

@@ -1,29 +1,83 @@
-import { useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { PROJECTS, type ProjectCaseStudy } from "../../data/projects";
 import { trackEvent } from "../../lib/analytics";
-import { ArrowUpRightIcon, ChevronDownIcon } from "../Icons";
+import { ROLE_LENSES, sortProjectsForLens } from "../../lib/roleLens";
+import { useOsStore } from "../../stores/useOsStore";
+import {
+  ArrowUpRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+} from "../Icons";
 import { ProjectDiagram } from "./ProjectDiagram";
 
-export function CaseStudiesScreen() {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [showMore, setShowMore] = useState(false);
+const WebCryptoChunkLab = lazy(() =>
+  import("../labs/WebCryptoChunkLab").then((m) => ({ default: m.WebCryptoChunkLab })),
+);
+const RayCastingGeofenceLab = lazy(() =>
+  import("../labs/RayCastingGeofenceLab").then((m) => ({ default: m.RayCastingGeofenceLab })),
+);
 
-  const flagshipProjects = PROJECTS.filter((project) => project.featured);
+export function CaseStudiesScreen() {
+  const selectedItemId = useOsStore((s) => s.selectedItemId);
+  const setSelectedItemId = useOsStore((s) => s.setSelectedItemId);
+  const activeLabId = useOsStore((s) => s.activeLabId);
+  const openLab = useOsStore((s) => s.openLab);
+  const roleLens = useOsStore((s) => s.roleLens);
+  const setRoleLens = useOsStore((s) => s.setRoleLens);
+
+  const orderedFlagships = sortProjectsForLens(
+    PROJECTS.filter((project) => project.featured),
+    roleLens,
+  );
   const moreProjects = PROJECTS.filter((project) => !project.featured);
 
-  function toggleProject(id: string) {
-    setExpandedId((prev) => {
-      const next = prev === id ? null : id;
-      if (next !== null) {
-        trackEvent("project_click", id);
+  const [expandedId, setExpandedId] = useState<string | null>(() => {
+    if (selectedItemId && PROJECTS.some((p) => p.id === selectedItemId)) {
+      return selectedItemId;
+    }
+    return orderedFlagships[0]?.id ?? null;
+  });
+  const [showMore, setShowMore] = useState(() =>
+    Boolean(selectedItemId && moreProjects.some((p) => p.id === selectedItemId)),
+  );
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedItemId) return;
+    if (PROJECTS.some((p) => p.id === selectedItemId)) {
+      setExpandedId(selectedItemId);
+      if (moreProjects.some((p) => p.id === selectedItemId)) {
+        setShowMore(true);
       }
-      return next;
-    });
+    }
+  }, [moreProjects, selectedItemId]);
+
+  function toggleProject(id: string) {
+    const next = expandedId === id ? null : id;
+    setExpandedId(next);
+    setSelectedItemId(next, false);
+    if (next !== null) {
+      trackEvent("project_click", id);
+    }
+  }
+
+  async function handleCopyLink(id: string) {
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}#projects/${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
   }
 
   function renderProjectItem(project: ProjectCaseStudy) {
     const isExpanded = expandedId === project.id;
     const primaryTech = project.stack[0] ?? "TypeScript";
+    const showInlineLab = project.labId && activeLabId === project.labId;
+
     return (
       <article
         key={project.id}
@@ -79,15 +133,66 @@ export function CaseStudiesScreen() {
               <p className="font-mono text-[9.5px] uppercase tracking-wider text-emerald-400">
                 {project.category}
               </p>
-              {project.roleScope ? (
-                <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[8.5px] text-[var(--text-muted)]">
-                  {project.roleScope}
-                </span>
-              ) : null}
+              <div className="flex items-center gap-1.5">
+                {project.roleScope ? (
+                  <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[8.5px] text-[var(--text-muted)]">
+                    {project.roleScope}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void handleCopyLink(project.id)}
+                  aria-label={`Copy deep link to ${project.name}`}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[8.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  {copiedId === project.id ? (
+                    <CheckIcon className="h-2.5 w-2.5 text-emerald-400" />
+                  ) : (
+                    <CopyIcon className="h-2.5 w-2.5" />
+                  )}
+                  <span>{copiedId === project.id ? "Copied" : "Link"}</span>
+                </button>
+              </div>
             </div>
             <p className="text-[var(--text-secondary)]">{project.tagline}</p>
 
             {project.diagram ? <ProjectDiagram diagram={project.diagram} /> : null}
+
+            {project.labId ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openLab(
+                      showInlineLab ? null : project.labId!,
+                      project.id,
+                    )
+                  }
+                  className="w-full cursor-pointer rounded-md border border-emerald-500/45 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                >
+                  {showInlineLab
+                    ? "Close Live Proof Lab"
+                    : `${project.labLabel ?? "Launch Live Proof"} →`}
+                </button>
+                {showInlineLab ? (
+                  <div className="lg:hidden">
+                    <Suspense
+                      fallback={
+                        <div className="rounded border border-[var(--border-hairline)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
+                          Loading interactive lab…
+                        </div>
+                      }
+                    >
+                      {project.labId === "webcrypto" ? (
+                        <WebCryptoChunkLab />
+                      ) : (
+                        <RayCastingGeofenceLab />
+                      )}
+                    </Suspense>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap gap-1">
               {project.stack.map((tech) => (
@@ -124,6 +229,44 @@ export function CaseStudiesScreen() {
                 </ul>
               </div>
             </div>
+
+            {project.adr ? (
+              <div className="space-y-1.5 rounded-lg border border-[var(--border-hairline)] bg-[#06080a] p-2.5 text-[10px]">
+                <p className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-emerald-400">
+                  {project.adr.title}
+                </p>
+                <p className="text-[var(--text-muted)]">
+                  <strong className="text-[var(--text-secondary)]">Context:</strong>{" "}
+                  {project.adr.context}
+                </p>
+                <div>
+                  <strong className="text-amber-300">Rejected:</strong>
+                  <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-[var(--text-muted)]">
+                    {project.adr.rejected.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+                <p className="text-[var(--text-secondary)]">
+                  <strong className="text-emerald-300">Decision:</strong>{" "}
+                  {project.adr.decision}
+                </p>
+                <p className="text-emerald-300/95">
+                  <strong>Outcome:</strong> {project.adr.outcome}
+                </p>
+                {project.adr.codeDiff ? (
+                  <div className="mt-1.5 space-y-1.5 border-t border-[var(--border-hairline)] pt-1.5 font-mono text-[9px]">
+                    <p className="text-[var(--text-muted)]">{project.adr.codeDiff.caption}</p>
+                    <pre className="overflow-x-auto rounded border border-rose-500/25 bg-rose-500/[0.05] p-1.5 text-rose-200/90">
+                      {project.adr.codeDiff.before}
+                    </pre>
+                    <pre className="overflow-x-auto rounded border border-emerald-500/25 bg-emerald-500/[0.05] p-1.5 text-emerald-200/90">
+                      {project.adr.codeDiff.after}
+                    </pre>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             {project.repoUrl || project.liveUrl ? (
               <div className="flex flex-wrap gap-2 pt-1">
@@ -178,13 +321,36 @@ export function CaseStudiesScreen() {
         <span>Web • Mobile • Systems</span>
       </div>
 
+      {/* Role Lens Allowlist Switcher */}
+      <div
+        role="group"
+        aria-label="Filter project order by role lens"
+        className="mb-1.5 flex shrink-0 gap-1 overflow-x-auto pb-0.5 font-mono text-[9px]"
+      >
+        {ROLE_LENSES.map((lens) => (
+          <button
+            key={lens.id}
+            type="button"
+            aria-pressed={roleLens === lens.id}
+            onClick={() => setRoleLens(lens.id)}
+            className={`shrink-0 cursor-pointer rounded border px-1.5 py-0.5 transition-colors ${
+              roleLens === lens.id
+                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                : "border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            {lens.shortLabel}
+          </button>
+        ))}
+      </div>
+
       <div className="relative flex-1 min-h-0 overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)]">
         <div className="os-scroll-hidden h-full w-full">
           <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-inset)]/40 px-3 py-1.5 font-mono text-[9px] uppercase tracking-wider text-emerald-400">
-            Flagship ({flagshipProjects.length})
+            Flagship ({orderedFlagships.length})
           </div>
           <div className="divide-y divide-[var(--border-hairline)]">
-            {flagshipProjects.map(renderProjectItem)}
+            {orderedFlagships.map(renderProjectItem)}
           </div>
 
           {moreProjects.length > 0 ? (

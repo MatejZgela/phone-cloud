@@ -4,7 +4,25 @@ export const FAILOVER_STATUSES = new Set([
 
 const FAILOVER_HEADER = "X-Phone-Cloud-Origin";
 const FAILOVER_HEADER_VALUE = "edge-failover";
+const FAILOVER_DRILL_HEADER_VALUE = "edge-failover-drill";
+const ORIGIN_HEADER_VALUE = "mi9t-pula";
+const FAILOVER_ARMED_HEADER = "X-Edge-Failover-Armed";
 const FAILOVER_META_TAG = '<meta name="phone-cloud-failover" content="true" />';
+const FAILOVER_DRILL_META_TAG = '<meta name="phone-cloud-failover-drill" content="true" />';
+
+function cloneWithOriginHeaders(response, originValue, extraHeaders = {}) {
+  const outHeaders = new Headers(response.headers);
+  outHeaders.set(FAILOVER_HEADER, originValue);
+  outHeaders.set(FAILOVER_ARMED_HEADER, "true");
+  for (const [key, val] of Object.entries(extraHeaders)) {
+    outHeaders.set(key, val);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: outHeaders,
+  });
+}
 
 function jsonFailoverResponse(message, status = 503) {
   return new Response(
@@ -41,12 +59,13 @@ function isHtmlResponse(headers) {
   return contentType.toLowerCase().includes("text/html");
 }
 
-async function injectFailoverMeta(response, headers) {
+async function injectFailoverMeta(response, headers, extraTags = []) {
+  const combinedTags = [FAILOVER_META_TAG, ...extraTags].join("\n  ");
   if (typeof HTMLRewriter === "function") {
     const rewritten = new HTMLRewriter()
       .on("head", {
         element(el) {
-          el.append(FAILOVER_META_TAG, { html: true });
+          el.append(combinedTags, { html: true });
         },
       })
       .transform(response);
@@ -59,8 +78,8 @@ async function injectFailoverMeta(response, headers) {
 
   const html = await response.text();
   const patched = /<\/head>/i.test(html)
-    ? html.replace(/<\/head>/i, `  ${FAILOVER_META_TAG}\n  </head>`)
-    : `${FAILOVER_META_TAG}${html}`;
+    ? html.replace(/<\/head>/i, `  ${combinedTags}\n  </head>`)
+    : `${combinedTags}${html}`;
   headers.delete("content-length");
   return new Response(patched, {
     status: response.status,
@@ -72,10 +91,11 @@ async function injectFailoverMeta(response, headers) {
 export function createFailoverHandler({
   fetchImpl = (...args) => globalThis.fetch(...args),
   originTimeoutMs = 4500,
+  pingOriginTimeoutMs = 15000,
 } = {}) {
   return async function handleRequest(request, env = {}) {
     const url = new URL(request.url);
-    const { pathname, search } = url;
+    const { pathname } = url;
 
     // 1. Live SSE telemetry: proxy with NO timeout so long-lived streams never abort
     if (pathname === "/api/telemetry") {
@@ -94,10 +114,12 @@ export function createFailoverHandler({
       }
     }
 
-    // 2. Other API endpoints: short timeout, structured 503 failover JSON when offline
+    // 2. Other API endpoints: generous timeout for physical actuation, short timeout for reads
     if (pathname.startsWith("/api/")) {
       try {
-        const signal = createTimeoutSignal(originTimeoutMs);
+        const timeoutMs =
+          pathname === "/api/ping-desk" ? pingOriginTimeoutMs : originTimeoutMs;
+        const signal = createTimeoutSignal(timeoutMs);
         const originRes = await fetchImpl(
           request,
           signal ? { signal } : undefined,
@@ -108,7 +130,22 @@ export function createFailoverHandler({
           );
         }
         return originRes;
-      } catch {
+      } catch (err) {
+        if (pathname === "/api/ping-desk" && err?.name === "TimeoutError") {
+          return new Response(
+            JSON.stringify({
+              error: "Mi 9T actuator response timed out",
+              timeout: true,
+            }),
+            {
+              status: 504,
+              headers: {
+                "Content-Type": "application/json; charset=utf-8",
+                "Cache-Control": "no-store",
+              },
+            },
+          );
+        }
         return jsonFailoverResponse(
           "Mi 9T origin offline — viewing edge failover mirror",
         );
@@ -136,16 +173,25 @@ export function createFailoverHandler({
       }
     }
 
-    // 4. Document and static asset routes: try live Mi 9T origin first
+    // 4. Single-visitor Chaos Drill (?failover_drill=1) — never touches origin or /admin
+    const isDrill =
+      url.searchParams.get("failover_drill") === "1" &&
+      (request.method === "GET" || request.method === "HEAD") &&
+      !isAdminPath(pathname) &&
+      !pathname.startsWith("/api/");
+
     let originRes;
-    try {
-      const signal = createTimeoutSignal(originTimeoutMs);
-      originRes = await fetchImpl(request, signal ? { signal } : undefined);
-      if (!FAILOVER_STATUSES.has(originRes.status)) {
-        return originRes;
+    if (!isDrill) {
+      // 5. Document and static asset routes: try live Mi 9T origin first
+      try {
+        const signal = createTimeoutSignal(originTimeoutMs);
+        originRes = await fetchImpl(request, signal ? { signal } : undefined);
+        if (!FAILOVER_STATUSES.has(originRes.status)) {
+          return cloneWithOriginHeaders(originRes, ORIGIN_HEADER_VALUE);
+        }
+      } catch {
+        // Origin unreachable or timed out; fall through to static mirror
       }
-    } catch {
-      // Origin unreachable or timed out; fall through to static mirror
     }
 
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -163,7 +209,10 @@ export function createFailoverHandler({
       );
     }
 
-    const mirrorUrl = `${fallbackOrigin}${pathname}${search}`;
+    const mirrorParams = new URLSearchParams(url.searchParams);
+    mirrorParams.delete("failover_drill");
+    const mirrorQuery = mirrorParams.toString();
+    const mirrorUrl = `${fallbackOrigin}${pathname}${mirrorQuery ? `?${mirrorQuery}` : ""}`;
     let mirrorRes;
     try {
       mirrorRes = await fetchImpl(mirrorUrl, {
@@ -179,7 +228,14 @@ export function createFailoverHandler({
     }
 
     const outHeaders = new Headers(mirrorRes.headers);
-    outHeaders.set(FAILOVER_HEADER, FAILOVER_HEADER_VALUE);
+    outHeaders.set(
+      FAILOVER_HEADER,
+      isDrill ? FAILOVER_DRILL_HEADER_VALUE : FAILOVER_HEADER_VALUE,
+    );
+    outHeaders.set(FAILOVER_ARMED_HEADER, "true");
+    if (isDrill) {
+      outHeaders.set("X-Robots-Tag", "noindex, nofollow");
+    }
 
     if (isHtmlResponse(outHeaders)) {
       outHeaders.set("Cache-Control", "no-store");
@@ -190,7 +246,11 @@ export function createFailoverHandler({
           headers: outHeaders,
         });
       }
-      return injectFailoverMeta(mirrorRes, outHeaders);
+      return injectFailoverMeta(
+        mirrorRes,
+        outHeaders,
+        isDrill ? [FAILOVER_DRILL_META_TAG] : [],
+      );
     }
 
     return new Response(mirrorRes.body, {

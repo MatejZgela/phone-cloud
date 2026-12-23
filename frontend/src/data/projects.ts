@@ -12,6 +12,25 @@ export interface ProjectDiagramSpec {
   readonly nodes: readonly ProjectDiagramNode[];
 }
 
+export interface ProjectCodeDiff {
+  readonly caption: string;
+  readonly beforeLabel: string;
+  readonly before: string;
+  readonly afterLabel: string;
+  readonly after: string;
+}
+
+export interface ProjectAdr {
+  readonly title: string;
+  readonly context: string;
+  readonly rejected: readonly string[];
+  readonly decision: string;
+  readonly outcome: string;
+  readonly codeDiff?: ProjectCodeDiff;
+}
+
+export type ProjectLabId = "webcrypto" | "raycasting";
+
 export interface ProjectCaseStudy {
   readonly id: string;
   readonly name: string;
@@ -24,6 +43,9 @@ export interface ProjectCaseStudy {
   readonly architecture: string;
   readonly tradeoffs: readonly string[];
   readonly diagram?: ProjectDiagramSpec;
+  readonly adr?: ProjectAdr;
+  readonly labId?: ProjectLabId;
+  readonly labLabel?: string;
   readonly featured?: boolean;
   readonly isThisServer?: boolean;
   readonly repoUrl?: string;
@@ -32,7 +54,77 @@ export interface ProjectCaseStudy {
 }
 
 export const PROJECTS: readonly ProjectCaseStudy[] = [
-  // Flagship Case Studies (4: 2 public/live + 2 private/commercial)
+  // Flagship Case Studies (5: 1 enterprise + 2 public/live + 2 private/commercial)
+  {
+    id: "cognism-architecture",
+    name: "Cognism Micro-Frontend & UI Platform",
+    year: "2022–2026",
+    roleScope: "Enterprise · 4 Years",
+    category: "Distributed Micro-Frontends, UI Migrations & Signals Modernization",
+    tagline:
+      "Led frontend feature architecture, two consecutive UI-library migrations, and ~70% NgModule-to-Standalone/Signals modernization across Cognism's B2B Prospector App.",
+    stack: [
+      "Angular",
+      "TypeScript",
+      "RxJS",
+      "Angular Signals",
+      "Micro-Frontends",
+      "PrimeNG",
+      "Kendo UI",
+      "DevTools Profiling",
+    ],
+    featured: true,
+    accessNote:
+      "Proprietary enterprise codebase (sanitized architecture patterns & lessons learned — zero client code).",
+    diagram: {
+      title: "Strangler-Fig UI Migration & Signals Topology",
+      boundaryLabel: "Incremental Migration · Zero Feature Freeze",
+      nodes: [
+        {
+          label: "Distributed Micro-Frontend Shell",
+          sublabel: "10+ core Prospector App features · isolated squad boundaries",
+          tone: "emerald",
+        },
+        {
+          label: "Design-System Adapter Layer",
+          sublabel: "25+ reusable wrappers · ng-zorro → Kendo UI → PrimeNG",
+          tone: "amber",
+        },
+        {
+          label: "Hybrid Signals + RxJS State",
+          sublabel: "~70% core legacy NgModules → Standalone + Signals",
+          tone: "neutral",
+        },
+        {
+          label: "Review Rubric & DevTools Gates",
+          sublabel: "150+ PRs/yr mentoring 4–5 devs · ~30% less review rework",
+          tone: "neutral",
+        },
+      ],
+    },
+    adr: {
+      title: "ADR: Strangler-Fig UI Migrations & Signals Coexistence",
+      context:
+        "B2B Prospector App could not halt roadmap delivery for a big-bang rewrite while replacing ng-zorro → Kendo UI → PrimeNG and modernizing deeply nested NgModules.",
+      rejected: [
+        "Big-bang multi-quarter UI rewrite (unacceptable feature freeze & regression blast radius).",
+        "Replacing RxJS everywhere at once (broke async race-cancellation pipelines across squads).",
+      ],
+      decision:
+        "Introduced thin wrapper components isolating vendor APIs behind internal tokens/contracts, migrated hot data-heavy views incrementally to Standalone + Signals while preserving RxJS for streams/HTTP, and enforced profiling + PR rubrics across 3+ squads.",
+      outcome:
+        "~25% lower page-level rendering overhead, ~30% fewer post-release UI/styling QA defects, ~20% fewer change-detection cycles, and ~30% less recurring PR revision rework.",
+    },
+    problem:
+      "High-velocity B2B sales intelligence views suffered from heavy change-detection cycles, inconsistent vendor UI primitives across squads, and costly recurring PR rework during rapid growth.",
+    architecture:
+      "Structured thin internal UI adapter components enabling two zero-freeze library migrations while incrementally moving ~70% of core legacy NgModules to Standalone components with Angular Signals alongside RxJS.",
+    tradeoffs: [
+      "Kept RxJS for async HTTP/stream orchestration and adopted Angular Signals selectively for synchronous view state to avoid risky all-or-nothing rewrites.",
+      "Built 25+ wrapper components so vendor swaps (ng-zorro → Kendo UI → PrimeNG) stayed localized instead of leaking third-party markup into feature code.",
+      "Codified architecture-focused PR review rubrics across 150+ PRs/year, cutting recurring review rework by ~30% while mentoring 4–5 engineers.",
+    ],
+  },
   {
     id: "phone-cloud",
     name: "Bare-Metal Phone Cloud",
@@ -84,8 +176,23 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Gemini API",
     ],
     featured: true,
+    labId: "webcrypto",
+    labLabel: "Launch 5 MB WebCrypto Worker Lab",
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
+    adr: {
+      title: "ADR: Two-Tier Zero-Knowledge Vault vs. Connected Cloud AI",
+      context:
+        "Clients demanded both client-side encrypted storage for sensitive PDFs and Gemini-assisted checklist matching—without exposing plaintext files to central servers or enabling unbounded LLM token-abuse costs.",
+      rejected: [
+        "Server-side decryption before Gemini chunking (broke zero-knowledge trust boundary).",
+        "Uploading entire 5 GB client files into browser heap before encrypting (crashed tabs with OOM).",
+      ],
+      decision:
+        "Separated product tiers explicitly: Client-Encrypted Vault streams 10 MB chunks in a Web Worker using non-extractable RSA-OAEP 4096 + AES-256-GCM (AAD chunk binding + magic-byte checks), while Connected Cloud/AI workflows inspect only structured onboarding metadata.",
+      outcome:
+        "Flat ~30 MB browser RAM on 5 GB+ files, zero server plaintext custody in Vault mode, and bounded predictable Gemini token spend.",
+    },
     diagram: {
       title: "AI Onboarding & Client-Side Encryption Pipeline",
       boundaryLabel: "Trust Boundary · Plaintext Stays Client-Side",
@@ -144,8 +251,43 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "Sentry",
     ],
     featured: true,
+    labId: "raycasting",
+    labLabel: "Launch Ray-Casting & Offline WAL Lab",
     accessNote:
       "Private / commercial system — sanitized architecture & code walkthrough available during interviews.",
+    adr: {
+      title: "ADR: Cached SECURITY DEFINER Context for Multi-Tenant RLS",
+      context:
+        "Crew dashboard queries joining tenant memberships inside PostgreSQL Row-Level Security policies triggered recursive policy evaluation, stalling at >800ms per query under concurrent load.",
+      rejected: [
+        "Disabling RLS and relying purely on client-side filters (multi-tenant data leak risk).",
+        "Polling PostGIS from mobile devices every 5s (rapid battery drain & dropped calls underground).",
+      ],
+      decision:
+        "Moved tenant role lookup into a narrow SECURITY DEFINER helper with fixed search_path and indexed lookups, paired with pure-math on-device Ray-Casting PIP geofencing and an atomic expo-sqlite WAL sync queue.",
+      outcome:
+        "Cut RLS query latency from >800ms down to <15ms while eliminating dropped clock-ins on zero-signal construction sites.",
+      codeDiff: {
+        caption: "Sanitized PostgreSQL RLS Pattern (>800ms → <15ms)",
+        beforeLabel: "Before (recursive per-row lookup)",
+        before: `CREATE POLICY shift_tenant_read ON shifts
+FOR SELECT USING (
+  tenant_id IN (
+    SELECT m.tenant_id FROM memberships m
+    WHERE m.user_id = auth.uid()
+  )
+); -- re-evaluates RLS recursively`,
+        afterLabel: "After (cached SECURITY DEFINER helper)",
+        after: `CREATE FUNCTION app.current_tenant_ids()
+RETURNS SETOF uuid LANGUAGE sql STABLE
+SECURITY DEFINER SET search_path = public AS $$
+  SELECT tenant_id FROM memberships
+  WHERE user_id = auth.uid();
+$$;
+CREATE POLICY shift_tenant_read ON shifts
+FOR SELECT USING (tenant_id IN (SELECT app.current_tenant_ids()));`,
+      },
+    },
     diagram: {
       title: "Offline-First Sync Topology",
       boundaryLabel: "Offline-First Queue · Multi-Tenant RLS",

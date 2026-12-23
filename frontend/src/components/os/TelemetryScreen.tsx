@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   formatBatteryPct,
   formatBatteryStatus,
@@ -7,25 +8,36 @@ import {
   formatUptime,
 } from "../../lib/format";
 import { useConsentStore } from "../../stores/useConsentStore";
+import { useOsStore } from "../../stores/useOsStore";
 import { useTelemetryStore, type TelemetryLogTone } from "../../stores/useTelemetryStore";
+import { isTelemetryHistoryResponse, parseJsonSafely } from "../../types/api";
+import { XrayIcon } from "../Icons";
 
-function buildLoadChart(values: readonly number[]): {
+type OscChannel = "load" | "ram" | "temp";
+type OscWindow = "live" | "24h" | "7d";
+
+function buildChart(
+  values: readonly number[],
+  minFloor: number,
+  unitSuffix: string,
+): {
   linePath: string;
   areaPath: string;
+  pts: { x: number; y: number; value: number }[];
+  unitSuffix: string;
 } {
+  if (values.length < 2) {
+    return { linePath: "", areaPath: "", pts: [], unitSuffix };
+  }
   const width = 280;
   const height = 64;
-  const series =
-    values.length >= 2
-      ? values
-      : [0.16, 0.21, 0.19, 0.24, 0.22, 0.28, 0.25, 0.3, 0.27, 0.24];
-  const maxVal = Math.max(0.8, ...series);
+  const maxVal = Math.max(minFloor, ...values);
 
-  const pts = series.map((val, idx) => {
-    const x = (idx / Math.max(1, series.length - 1)) * width;
-    const norm = Math.min(1, Math.max(0, val / maxVal));
+  const pts = values.map((value, idx) => {
+    const x = (idx / Math.max(1, values.length - 1)) * width;
+    const norm = Math.min(1, Math.max(0, value / maxVal));
     const y = height - 6 - norm * (height - 12);
-    return { x, y };
+    return { x, y, value };
   });
 
   const linePath = pts
@@ -38,7 +50,7 @@ function buildLoadChart(values: readonly number[]): {
       ? `${linePath} L${last.x.toFixed(1)},${height} L${first.x.toFixed(1)},${height} Z`
       : "";
 
-  return { linePath, areaPath };
+  return { linePath, areaPath, pts, unitSuffix };
 }
 
 function logToneClass(tone: TelemetryLogTone): string {
@@ -56,20 +68,95 @@ function logToneClass(tone: TelemetryLogTone): string {
 
 export function TelemetryScreen() {
   const status = useTelemetryStore((s) => s.status);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const data = useTelemetryStore((s) => s.data);
   const loadHistory = useTelemetryStore((s) => s.loadHistory);
+  const ramHistory = useTelemetryStore((s) => s.ramHistory);
+  const tempHistory = useTelemetryStore((s) => s.tempHistory);
+  const history24h = useTelemetryStore((s) => s.history24h);
+  const history7d = useTelemetryStore((s) => s.history7d);
+  const bootEvents = useTelemetryStore((s) => s.bootEvents);
+  const setHistoryData = useTelemetryStore((s) => s.setHistoryData);
   const eventLog = useTelemetryStore((s) => s.eventLog);
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
   const ipRateLimitMessage = useTelemetryStore((s) => s.ipRateLimitMessage);
+  const cadenceMs = useTelemetryStore((s) => s.cadenceMs);
+  const jitterMs = useTelemetryStore((s) => s.jitterMs);
   const consent = useConsentStore((s) => s.consent);
+  const toggleWireXray = useOsStore((s) => s.toggleWireXray);
 
-  const { linePath, areaPath } = buildLoadChart(loadHistory);
+  const [channel, setChannel] = useState<OscChannel>("load");
+  const [windowKey, setWindowKey] = useState<OscWindow>("live");
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (failoverMode || windowKey === "live") return;
+    let active = true;
+    const reqWindow = windowKey;
+    fetch(`/api/telemetry/history?window=${reqWindow}`)
+      .then((res) => (res.ok ? res.text() : ""))
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = parseJsonSafely(raw);
+        if (isTelemetryHistoryResponse(parsed)) {
+          setHistoryData(
+            parsed.window,
+            parsed.samples,
+            parsed.bootEvents,
+            parsed.pingTimestamps,
+          );
+        }
+      })
+      .catch(() => {
+        // Silent fallback to live ring
+      });
+    return () => {
+      active = false;
+    };
+  }, [failoverMode, setHistoryData, windowKey]);
+
+  const series: number[] =
+    windowKey === "live"
+      ? channel === "load"
+        ? loadHistory
+        : channel === "ram"
+          ? ramHistory
+          : tempHistory
+      : (windowKey === "24h" ? history24h : history7d)
+          .map((s) =>
+            channel === "load"
+              ? s.loadAvg1m
+              : channel === "ram"
+                ? s.memUsedPct
+                : s.batteryTempC,
+          )
+          .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+
+  const channelMeta =
+    channel === "load"
+      ? { label: "CPU Load Average (1m)", floor: 0.8, stroke: "#10b981", unit: "" }
+      : channel === "ram"
+        ? { label: "Memory Used (%)", floor: 100, stroke: "#38bdf8", unit: "%" }
+        : { label: "Battery Temp (°C)", floor: 50, stroke: "#f59e0b", unit: "°C" };
+
+  const { linePath, areaPath, pts } = buildChart(
+    series,
+    channelMeta.floor,
+    channelMeta.unit,
+  );
+  const activePt = hoverIdx !== null && pts[hoverIdx] ? pts[hoverIdx] : null;
 
   const batteryPct = data?.batteryPct ?? null;
   const batteryTempC = data?.batteryTempC ?? null;
   const batteryStatus = data?.batteryStatus ?? "UNAVAILABLE";
   const memUsedPct = data?.memUsedPct ?? null;
-  const memUsedGb = memUsedPct !== null ? ((memUsedPct / 100) * 6).toFixed(2) : null;
+  const memTotalGb = data?.memTotalGb;
+  const memLabel =
+    memUsedPct !== null
+      ? typeof memTotalGb === "number" && memTotalGb > 0
+        ? `${((memUsedPct / 100) * memTotalGb).toFixed(2)} GB / ${memTotalGb} GB (${memUsedPct}%)`
+        : `${memUsedPct}% RAM`
+      : "—";
   const loadAvg1m = data?.loadAvg1m ?? null;
 
   const batteryRatio =
@@ -95,29 +182,153 @@ export function TelemetryScreen() {
 
   return (
     <div className="os-scroll-hidden h-full w-full space-y-2.5 px-3 py-2.5">
-      {/* Live Load Average Sparkline */}
+      {/* 3-Channel Truthful Oscilloscope */}
       <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3">
-        <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
-          <span className="text-[var(--text-muted)]">CPU Load Average (1m)</span>
-          <span className="tabular-nums font-semibold text-emerald-400">
-            {loadAvg1m !== null ? formatLoadAvg(loadAvg1m) : "—"}
+        <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+          <span className="truncate text-[var(--text-muted)]">{channelMeta.label}</span>
+          <span className="shrink-0 tabular-nums font-semibold text-emerald-400">
+            {activePt
+              ? `${activePt.value}${channelMeta.unit}`
+              : channel === "load"
+                ? loadAvg1m !== null
+                  ? formatLoadAvg(loadAvg1m)
+                  : "—"
+                : channel === "ram"
+                  ? memUsedPct !== null
+                    ? `${memUsedPct}%`
+                    : "—"
+                  : formatBatteryTemp(batteryTempC)}
           </span>
         </div>
 
-        <svg viewBox="0 0 280 64" aria-hidden="true" className="mt-2 h-16 w-full">
+        <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[9px]">
+          <div className="flex gap-1" role="tablist" aria-label="Telemetry channel">
+            {(["load", "ram", "temp"] as const).map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                role="tab"
+                aria-selected={channel === ch}
+                onClick={() => {
+                  setChannel(ch);
+                  setHoverIdx(null);
+                }}
+                className={`cursor-pointer rounded border px-1.5 py-0.5 uppercase ${
+                  channel === ch
+                    ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                    : "border-[var(--border-hairline)] text-[var(--text-muted)]"
+                }`}
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex gap-1" role="tablist" aria-label="Time window">
+            {(["live", "24h", "7d"] as const).map((win) => (
+              <button
+                key={win}
+                type="button"
+                role="tab"
+                aria-selected={windowKey === win}
+                onClick={() => {
+                  setWindowKey(win);
+                  setHoverIdx(null);
+                }}
+                className={`cursor-pointer rounded border px-1.5 py-0.5 uppercase ${
+                  windowKey === win
+                    ? "border-white/30 bg-white/10 text-[var(--text-primary)]"
+                    : "border-[var(--border-hairline)] text-[var(--text-muted)]"
+                }`}
+              >
+                {win}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <svg
+          viewBox="0 0 280 64"
+          tabIndex={0}
+          aria-label={`${channelMeta.label} chart (${windowKey})`}
+          onMouseLeave={() => setHoverIdx(null)}
+          onMouseMove={(e) => {
+            if (pts.length === 0) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+            setHoverIdx(Math.round(ratio * (pts.length - 1)));
+          }}
+          onKeyDown={(e) => {
+            if (pts.length === 0) return;
+            if (e.key === "ArrowRight") {
+              setHoverIdx((prev) => Math.min(pts.length - 1, (prev ?? -1) + 1));
+            } else if (e.key === "ArrowLeft") {
+              setHoverIdx((prev) => Math.max(0, (prev ?? pts.length) - 1));
+            }
+          }}
+          className="mt-2 h-16 w-full cursor-crosshair rounded"
+        >
           <line x1="0" y1="16" x2="280" y2="16" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" />
           <line x1="0" y1="32" x2="280" y2="32" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" />
           <line x1="0" y1="48" x2="280" y2="48" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" />
-          {areaPath ? <path d={areaPath} fill="#10b981" fillOpacity="0.16" /> : null}
-          <path
-            d={linePath}
-            fill="none"
-            stroke="#10b981"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {linePath ? (
+            <>
+              {areaPath ? <path d={areaPath} fill={channelMeta.stroke} fillOpacity="0.14" /> : null}
+              <path
+                d={linePath}
+                fill="none"
+                stroke={channelMeta.stroke}
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {activePt ? (
+                <>
+                  <line
+                    x1={activePt.x}
+                    y1="0"
+                    x2={activePt.x}
+                    y2="64"
+                    stroke="rgba(255,255,255,0.28)"
+                    strokeDasharray="2 2"
+                  />
+                  <circle cx={activePt.x} cy={activePt.y} r="3" fill={channelMeta.stroke} />
+                </>
+              ) : null}
+            </>
+          ) : (
+            <text
+              x="140"
+              y="35"
+              textAnchor="middle"
+              fill={failoverMode ? "#f59e0b" : "#8b949e"}
+              fontSize="8.5"
+              fontFamily="JetBrains Mono, monospace"
+              letterSpacing="1"
+            >
+              {failoverMode
+                ? "FAILOVER · LIVE METRICS PAUSED"
+                : windowKey === "live"
+                  ? "ACQUIRING STREAM…"
+                  : "COLLECTING SAMPLES…"}
+            </text>
+          )}
         </svg>
+
+        <div className="mt-1.5 flex items-center justify-between font-mono text-[9px] text-[var(--text-muted)] tabular-nums">
+          <span>
+            Cadence: {cadenceMs !== null ? `${(cadenceMs / 1000).toFixed(2)}s` : "—"}
+            {jitterMs !== null ? ` ±${jitterMs}ms` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={toggleWireXray}
+            className="inline-flex cursor-pointer items-center gap-1 text-emerald-400 hover:underline"
+          >
+            <XrayIcon className="h-2.5 w-2.5" />
+            <span>Wire X-Ray</span>
+          </button>
+        </div>
       </section>
 
       {/* Dual Battery & Thermal Gauges */}
@@ -125,14 +336,7 @@ export function TelemetryScreen() {
         <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5">
           <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
             <svg viewBox="0 0 60 60" className="h-14 w-14 -rotate-90" aria-hidden="true">
-              <circle
-                cx="30"
-                cy="30"
-                r={radius}
-                fill="none"
-                stroke="rgba(255,255,255,0.08)"
-                strokeWidth="4.5"
-              />
+              <circle cx="30" cy="30" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="4.5" />
               <circle
                 cx="30"
                 cy="30"
@@ -151,16 +355,10 @@ export function TelemetryScreen() {
           </div>
           <div className="min-w-0 font-mono">
             <p className="text-[9.5px] uppercase text-[var(--text-muted)]">Battery</p>
-            <p
-              title="80% CAP"
-              className="truncate text-[11px] font-semibold text-emerald-400"
-            >
-              80% CAP
+            <p className="truncate text-[10px] font-semibold text-emerald-400">
+              Cap Policy 80%
             </p>
-            <p
-              title={formatBatteryStatus(batteryStatus)}
-              className="truncate text-[9.5px] text-[var(--text-secondary)]"
-            >
+            <p className="truncate text-[9.5px] text-[var(--text-secondary)]">
               {formatBatteryStatus(batteryStatus)}
             </p>
           </div>
@@ -169,14 +367,7 @@ export function TelemetryScreen() {
         <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5">
           <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
             <svg viewBox="0 0 60 60" className="h-14 w-14 -rotate-90" aria-hidden="true">
-              <circle
-                cx="30"
-                cy="30"
-                r={radius}
-                fill="none"
-                stroke="rgba(255,255,255,0.08)"
-                strokeWidth="4.5"
-              />
+              <circle cx="30" cy="30" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="4.5" />
               <circle
                 cx="30"
                 cy="30"
@@ -196,23 +387,18 @@ export function TelemetryScreen() {
           <div className="min-w-0 font-mono">
             <p className="text-[9.5px] uppercase text-[var(--text-muted)]">Thermal</p>
             <p className={`text-[11px] font-semibold ${tempMeta.text}`}>{tempMeta.label}</p>
-            <p
-              title={formatBatteryTemp(batteryTempC)}
-              className="truncate text-[9.5px] text-[var(--text-secondary)]"
-            >
+            <p className="truncate text-[9.5px] text-[var(--text-secondary)]">
               {formatBatteryTemp(batteryTempC)}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Memory, Uptime & Total Pings */}
+      {/* Memory, Uptime, Total Pings & Multi-Visitor Presence */}
       <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 font-mono tabular-nums">
         <div className="flex items-center justify-between text-[10px]">
           <span className="uppercase text-[var(--text-muted)]">Memory (RAM)</span>
-          <span className="font-semibold text-[var(--text-primary)]">
-            {memUsedGb !== null ? `${memUsedGb} GB / 6 GB (${memUsedPct}%)` : "— / 6 GB"}
-          </span>
+          <span className="font-semibold text-[var(--text-primary)]">{memLabel}</span>
         </div>
         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
           <div
@@ -221,23 +407,64 @@ export function TelemetryScreen() {
           />
         </div>
 
-        <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-2 text-[10px]">
+        <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-2 text-[10px]">
           <div>
             <span className="block text-[9px] uppercase text-[var(--text-muted)]">Uptime</span>
             <span className="font-semibold text-[var(--text-primary)]">
               {data ? formatUptime(data.uptimeSec) : "—"}
             </span>
           </div>
-          <div className="text-right">
-            <span className="block text-[9px] uppercase text-[var(--text-muted)]">
-              Total Desk Pings
+          <div className="text-center">
+            <span className="block text-[9px] uppercase text-[var(--text-muted)]">Streams</span>
+            <span className="font-semibold text-[var(--text-primary)]">
+              {data?.activeStreams !== undefined
+                ? `${data.activeStreams}/${data.maxStreams ?? 50}`
+                : "—"}
             </span>
+          </div>
+          <div className="text-right">
+            <span className="block text-[9px] uppercase text-[var(--text-muted)]">Pings</span>
             <span className="font-semibold text-emerald-400">
-              {data ? `${data.totalPings} pings` : "—"}
+              {data ? data.totalPings : "—"}
             </span>
           </div>
         </div>
+
+        {data?.activePops && data.activePops.length > 0 ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-[var(--border-hairline)] pt-2 text-[9px]">
+            <span className="uppercase text-[var(--text-muted)]">Edge PoPs:</span>
+            {data.activePops.map((item) => (
+              <span
+                key={item.pop}
+                className="rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-1.5 py-0.5 text-emerald-300"
+              >
+                {item.pop} ({item.count})
+              </span>
+            ))}
+          </div>
+        ) : null}
       </section>
+
+      {/* Boot & Restart Ledger */}
+      {bootEvents.length > 0 ? (
+        <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 font-mono text-[9.5px] tabular-nums">
+          <p className="mb-1.5 uppercase tracking-wider text-[var(--text-muted)]">
+            Boot &amp; Restart Ledger
+          </p>
+          <ul className="space-y-1">
+            {bootEvents.slice(0, 5).map((ev) => (
+              <li key={ev.id} className="flex items-center justify-between gap-2">
+                <span className="truncate text-[var(--text-secondary)]">
+                  {ev.kind.replace("_", " ")}
+                </span>
+                <span className="shrink-0 text-[var(--text-muted)]">
+                  {ev.startedAt.slice(5, 16)} · up {formatUptime(ev.osUptimeSec)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {/* SSE Live Event Stream Terminal */}
       <section className="rounded-xl border border-[var(--border-hairline)] bg-[#06080a] p-3 font-mono text-[10px] tabular-nums">

@@ -1,12 +1,42 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EXPERIENCE } from "../../data/profile";
-import { ChevronDownIcon } from "../Icons";
+import { useOsStore } from "../../stores/useOsStore";
+import { CheckIcon, ChevronDownIcon, CopyIcon } from "../Icons";
 
 export function ExperienceScreen() {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const selectedItemId = useOsStore((s) => s.selectedItemId);
+  const setSelectedItemId = useOsStore((s) => s.setSelectedItemId);
+  const openApp = useOsStore((s) => s.openApp);
+
+  const [expandedId, setExpandedId] = useState<string | null>(() => {
+    if (selectedItemId && EXPERIENCE.some((e) => e.id === selectedItemId)) {
+      return selectedItemId;
+    }
+    return "cognism";
+  });
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedItemId && EXPERIENCE.some((e) => e.id === selectedItemId)) {
+      setExpandedId(selectedItemId);
+    }
+  }, [selectedItemId]);
 
   function toggleExperience(id: string) {
-    setExpandedId((prev) => (prev === id ? null : id));
+    const next = expandedId === id ? null : id;
+    setExpandedId(next);
+    setSelectedItemId(next, false);
+  }
+
+  async function handleCopyLink(id: string) {
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}#experience/${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
   }
 
   return (
@@ -63,7 +93,22 @@ export function ExperienceScreen() {
 
                 {isExpanded ? (
                   <div className="space-y-2.5 border-t border-[var(--border-hairline)] px-3 py-2.5 text-[11px] leading-relaxed">
-                    <p className="text-[var(--text-secondary)]">{item.summary}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[var(--text-secondary)]">{item.summary}</p>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyLink(item.id)}
+                        aria-label={`Copy deep link to ${item.organization}`}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[8.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        {copiedId === item.id ? (
+                          <CheckIcon className="h-2.5 w-2.5 text-emerald-400" />
+                        ) : (
+                          <CopyIcon className="h-2.5 w-2.5" />
+                        )}
+                        <span>{copiedId === item.id ? "Copied" : "Link"}</span>
+                      </button>
+                    </div>
 
                     <div className="grid grid-cols-3 gap-1.5">
                       {item.metrics.map((metric) => (
@@ -89,6 +134,18 @@ export function ExperienceScreen() {
                         <li key={outcome}>{outcome}</li>
                       ))}
                     </ul>
+
+                    {item.id === "cognism" ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openApp("projects", { itemId: "cognism-architecture" })
+                        }
+                        className="w-full cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                      >
+                        View Architecture Case Study →
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </article>

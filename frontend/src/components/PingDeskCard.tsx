@@ -1,24 +1,31 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { PHONE_CLOUD_ACTUATOR_URL } from "../data/profile";
+import {
+  BOOKING_URL,
+  DEMO_VIDEO_URL,
+  PHONE_CLOUD_ACTUATOR_URL,
+} from "../data/profile";
 import { pingDesk } from "../lib/apiClient";
+import { trackEvent } from "../lib/analytics";
 import { formatCooldown } from "../lib/format";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
 import {
   DEFAULT_COOLDOWN_SEC,
   NOTE_MAX_LENGTH,
   SENDER_MAX_LENGTH,
+  type PingIntent,
   type PingTraceStatus,
 } from "../types/api";
 import {
   AlertTriangleIcon,
   ArrowUpRightIcon,
+  CalendarIcon,
   CameraIcon,
   CheckCircleIcon,
 } from "./Icons";
 
 type FeedbackState =
   | { kind: "idle" }
-  | { kind: "success"; message: string; telegramSent?: boolean }
+  | { kind: "success"; message: string; telegramSent?: boolean; entryHash?: string }
   | { kind: "cooldown"; message: string }
   | { kind: "ip_limited"; message: string }
   | { kind: "error"; message: string };
@@ -49,6 +56,20 @@ function formatPulaTime(isoString?: string): string {
   }
 }
 
+function isPulaAfterHours(): boolean {
+  try {
+    const hourStr = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Zagreb",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date());
+    const hour = Number(hourStr);
+    return Number.isFinite(hour) && (hour < 8 || hour >= 22);
+  } catch {
+    return false;
+  }
+}
+
 function formatTraceMs(elapsedMs: number): string {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return "+0ms";
   return `+${Math.round(elapsedMs)}ms`;
@@ -68,36 +89,48 @@ function traceDotClass(status: PingTraceStatus): string {
 export function PingDeskCard() {
   const [sender, setSender] = useState("");
   const [note, setNote] = useState("");
+  const [intent, setIntent] = useState<PingIntent>("testing");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>({ kind: "idle" });
   const [ackWindowOpen, setAckWindowOpen] = useState(false);
+  const [ackTimedOut, setAckTimedOut] = useState(false);
 
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
   const ipRateLimitMessage = useTelemetryStore((s) => s.ipRateLimitMessage);
+  const ipPingsLimit = useTelemetryStore((s) => s.ipPingsLimit);
+  const ipPingsRemaining = useTelemetryStore((s) => s.ipPingsRemaining);
+  const ipRateLimitResetSec = useTelemetryStore((s) => s.ipRateLimitResetSec);
   const totalPings = useTelemetryStore((s) => s.data?.totalPings ?? null);
+  const activePingPop = useTelemetryStore((s) => s.data?.activePingPop ?? null);
   const connectionStatus = useTelemetryStore((s) => s.status);
   const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const pingTrace = useTelemetryStore((s) => s.pingTrace);
   const pingAck = useTelemetryStore((s) => s.pingAck);
+  const pingAckDismissed = useTelemetryStore((s) => s.pingAckDismissed);
   const setCooldownDisplaySec = useTelemetryStore((s) => s.setCooldownDisplaySec);
+  const applyPingQuota = useTelemetryStore((s) => s.applyPingQuota);
   const setIpRateLimitMessage = useTelemetryStore((s) => s.setIpRateLimitMessage);
   const beginPingTrace = useTelemetryStore((s) => s.beginPingTrace);
   const reconcilePingTrace = useTelemetryStore((s) => s.reconcilePingTrace);
+  const reopenPingAck = useTelemetryStore((s) => s.reopenPingAck);
 
   useEffect(() => {
     if (feedback.kind !== "success") {
       setAckWindowOpen(false);
+      setAckTimedOut(false);
       return;
     }
     setAckWindowOpen(true);
+    setAckTimedOut(false);
     const timer = setTimeout(() => {
       setAckWindowOpen(false);
+      setAckTimedOut(true);
     }, ACK_WINDOW_MS);
     return () => clearTimeout(timer);
   }, [feedback]);
 
   const isCooldownActive = cooldownDisplaySec > 0;
-  const isIpLimited = ipRateLimitMessage !== null;
+  const isIpLimited = ipRateLimitMessage !== null || ipPingsRemaining === 0;
   const isDisabled = isSubmitting || isCooldownActive || isIpLimited || failoverMode;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -107,21 +140,26 @@ export function PingDeskCard() {
     const pingId = createClientPingId();
     beginPingTrace(pingId);
     setAckWindowOpen(false);
+    setAckTimedOut(false);
     setIsSubmitting(true);
     setFeedback({ kind: "idle" });
 
     try {
-      const result = await pingDesk({ sender, note, pingId });
+      const result = await pingDesk({ sender, note, pingId, intent });
 
       switch (result.kind) {
         case "success":
           if (result.trace && result.trace.length > 0) {
             reconcilePingTrace(result.pingId ?? pingId, result.trace);
           }
+          if (result.ipQuota) {
+            applyPingQuota(result.ipQuota);
+          }
           setFeedback({
             kind: "success",
             message: result.message,
             telegramSent: result.telegramSent,
+            entryHash: result.entryHash,
           });
           setSender("");
           setNote("");
@@ -137,12 +175,54 @@ export function PingDeskCard() {
           break;
 
         case "ip_rate_limited":
-          setIpRateLimitMessage(result.error);
+          if (result.ipQuota) {
+            applyPingQuota(result.ipQuota);
+            setIpRateLimitMessage(result.error, result.ipQuota.resetSec);
+          } else {
+            setIpRateLimitMessage(result.error);
+          }
           setFeedback({
             kind: "ip_limited",
             message: result.error,
           });
           break;
+
+        case "edge_failover": {
+          const latestState = useTelemetryStore.getState();
+          const confirmedStages = new Set([
+            "MOTOR_UP",
+            "HOME_RETURN",
+            "TELEGRAM_OK",
+            "TELEGRAM_SKIP",
+          ]);
+          const actuatedViaTrace =
+            latestState.activePingId === pingId &&
+            latestState.pingTrace.some((entry) => confirmedStages.has(entry.stage));
+          if (actuatedViaTrace) {
+            setFeedback({
+              kind: "success",
+              message: "Camera raised on Matej’s desk in Pula!",
+            });
+            setSender("");
+            setNote("");
+            setCooldownDisplaySec(
+              Math.max(latestState.cooldownDisplaySec, DEFAULT_COOLDOWN_SEC),
+            );
+          } else if (latestState.status === "live") {
+            setFeedback({
+              kind: "error",
+              message:
+                "Edge proxy timed out waiting for the actuator response. The Mi 9T is still online — check the trace above before trying again.",
+            });
+          } else {
+            setFeedback({
+              kind: "error",
+              message:
+                "Mi 9T origin is currently unreachable. Live hardware actuation is temporarily unavailable.",
+            });
+          }
+          break;
+        }
 
         case "server_error":
           setFeedback({
@@ -169,12 +249,18 @@ export function PingDeskCard() {
   } else if (isSubmitting) {
     buttonLabel = "Actuating Pop-up Camera…";
   } else if (isIpLimited) {
-    buttonLabel = "Desk Camera Limit Reached";
+    buttonLabel =
+      ipRateLimitResetSec > 0
+        ? `Desk Camera Limit Reached · ${formatCooldown(ipRateLimitResetSec)}`
+        : "Desk Camera Limit Reached";
   } else if (isCooldownActive) {
     buttonLabel = `Motor Cooling Down · ${formatCooldown(cooldownDisplaySec)}`;
   }
 
   const showTracePanel = isSubmitting || pingTrace.length > 0;
+  const afterHours = isPulaAfterHours();
+  const showBookingFallback =
+    feedback.kind === "success" && !pingAck && (afterHours || ackTimedOut);
 
   return (
     <section
@@ -210,6 +296,38 @@ export function PingDeskCard() {
       </div>
 
       <form onSubmit={handleSubmit} className="mt-2.5 space-y-2.5">
+        {/* Intent Switcher */}
+        <div
+          role="group"
+          aria-label="Ping intent"
+          className="grid grid-cols-2 gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-1 font-mono text-[10px]"
+        >
+          <button
+            type="button"
+            aria-pressed={intent === "testing"}
+            onClick={() => setIntent("testing")}
+            className={`cursor-pointer rounded py-1 transition-colors ${
+              intent === "testing"
+                ? "bg-[var(--bg-card)] font-semibold text-[var(--text-primary)]"
+                : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+            }`}
+          >
+            Just testing
+          </button>
+          <button
+            type="button"
+            aria-pressed={intent === "hiring"}
+            onClick={() => setIntent("hiring")}
+            className={`cursor-pointer rounded py-1 transition-colors ${
+              intent === "hiring"
+                ? "bg-emerald-500/15 font-semibold text-emerald-300"
+                : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
+            }`}
+          >
+            Hiring / Interview
+          </button>
+        </div>
+
         <div>
           <div className="mb-1 flex items-center justify-between">
             <label
@@ -229,7 +347,9 @@ export function PingDeskCard() {
             maxLength={SENDER_MAX_LENGTH}
             value={sender}
             onChange={(e) => setSender(e.target.value)}
-            placeholder="Anonymous Recruiter"
+            placeholder={
+              intent === "hiring" ? "Hiring Mgr @ [Company]" : "Anonymous Recruiter"
+            }
             disabled={isSubmitting}
             className="min-h-[40px] w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
           />
@@ -254,7 +374,11 @@ export function PingDeskCard() {
             maxLength={NOTE_MAX_LENGTH}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Checking in from [Company] — loved the Mi 9T setup."
+            placeholder={
+              intent === "hiring"
+                ? "Hiring Sr FE @ [Company] — reply to name@co.com"
+                : "Checking in from [Company] — loved the Mi 9T setup."
+            }
             disabled={isSubmitting}
             className="w-full resize-none rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-60"
           />
@@ -270,8 +394,20 @@ export function PingDeskCard() {
         </button>
 
         <div className="flex items-center justify-between font-mono text-[9.5px] text-[var(--text-muted)] tabular-nums">
-          <span>60s global cooldown</span>
-          <span>2 pings / 15m per IP</span>
+          <span>
+            {activePingPop ? `Lock held via [${activePingPop}]` : "60s global cooldown"}
+          </span>
+          <span className={ipPingsRemaining === 0 ? "text-amber-300" : undefined}>
+            {ipPingsRemaining !== null && ipPingsLimit !== null
+              ? ipPingsRemaining === 0
+                ? `0/${ipPingsLimit} left${
+                    ipRateLimitResetSec > 0
+                      ? ` · resets ${formatCooldown(ipRateLimitResetSec)}`
+                      : ""
+                  }`
+                : `${ipPingsRemaining}/${ipPingsLimit} left (15m)`
+              : "2 pings / 15m per IP"}
+          </span>
         </div>
       </form>
 
@@ -322,6 +458,12 @@ export function PingDeskCard() {
               ))
             )}
           </ol>
+
+          {feedback.kind === "success" && feedback.entryHash ? (
+            <p className="mt-2 truncate border-t border-[var(--border-hairline)] pt-1.5 text-[9px] text-emerald-400/90 tabular-nums">
+              Ed25519 receipt #{feedback.entryHash.slice(0, 14)}…
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -336,27 +478,64 @@ export function PingDeskCard() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{feedback.message}</p>
                 <p className="mt-0.5 text-[10px] opacity-85">
-                  {pingAck
-                    ? "Stepper motor actuated and acknowledged live."
-                    : ackWindowOpen
-                      ? `Delivered to Telegram · Pula time ${formatPulaTime()} — if Matej is at his desk, a quick-reply can appear here.`
-                      : "Delivered to Matej's Telegram in Pula."}
+                  {pingAck ? (
+                    <>
+                      Stepper motor actuated and acknowledged live.
+                      {pingAckDismissed ? (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            onClick={reopenPingAck}
+                            className="cursor-pointer font-mono font-semibold text-emerald-200 underline underline-offset-2 hover:text-white"
+                          >
+                            View reply
+                          </button>
+                        </>
+                      ) : null}
+                    </>
+                  ) : ackWindowOpen ? (
+                    `Delivered to Telegram · Pula time ${formatPulaTime()} — if Matej is at his desk, a quick-reply can appear here.`
+                  ) : (
+                    "Delivered to Matej's Telegram in Pula."
+                  )}
                 </p>
               </div>
             </div>
 
-            {pingAck ? (
+            {showBookingFallback ? (
               <div
                 role="status"
-                className="rounded-lg border border-emerald-500/40 bg-[var(--bg-inset)] p-2.5 text-[11px]"
+                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-2.5 text-[10.5px]"
               >
-                <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-wider text-emerald-400">
-                  <span>{pingAck.label}</span>
-                  <span className="tabular-nums text-[var(--text-muted)]">
-                    {formatPulaTime(pingAck.ackedAt)} Pula
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--text-primary)]">{pingAck.reply}</p>
+                <p className="text-[var(--text-secondary)]">
+                  {afterHours
+                    ? `${formatPulaTime()} in Pula — Matej is likely away from his desk.`
+                    : "Matej may be away from his desk right now."}{" "}
+                  {BOOKING_URL
+                    ? "Grab a 15-min slot directly:"
+                    : "Reach out directly by email:"}
+                </p>
+                {BOOKING_URL ? (
+                  <a
+                    href={BOOKING_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => trackEvent("external_link", "ping-afk-book")}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-emerald-300 hover:border-emerald-400"
+                  >
+                    <CalendarIcon className="h-3 w-3" />
+                    <span>Book 15-Min Intro</span>
+                    <ArrowUpRightIcon className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <a
+                    href="mailto:mat.zgela@gmail.com"
+                    className="mt-1.5 inline-block font-mono text-[10px] text-emerald-400 underline underline-offset-2"
+                  >
+                    mat.zgela@gmail.com
+                  </a>
+                )}
               </div>
             ) : null}
           </>
@@ -382,7 +561,19 @@ export function PingDeskCard() {
             className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-300"
           >
             <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-            <p>{feedback.kind === "ip_limited" ? feedback.message : ipRateLimitMessage}</p>
+            <p className="tabular-nums">
+              {feedback.kind === "ip_limited"
+                ? `${feedback.message}${
+                    ipRateLimitResetSec > 0
+                      ? ` Resets in ${formatCooldown(ipRateLimitResetSec)}.`
+                      : ""
+                  }`
+                : `Desk camera rate limit reached for this network (${ipPingsLimit ?? 2} pings / 15 min). ${
+                    ipRateLimitResetSec > 0
+                      ? `Ready again in ${formatCooldown(ipRateLimitResetSec)}.`
+                      : "Please try again shortly."
+                  }`}
+            </p>
           </div>
         ) : null}
 
@@ -440,6 +631,17 @@ export function PingDeskCard() {
           </a>
           .
         </p>
+        {DEMO_VIDEO_URL ? (
+          <a
+            href={DEMO_VIDEO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1.5 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-400 hover:underline"
+          >
+            <span>Watch 15s physical motor clip</span>
+            <ArrowUpRightIcon className="h-3 w-3" />
+          </a>
+        ) : null}
       </details>
     </section>
   );

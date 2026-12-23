@@ -1,5 +1,48 @@
 export const SITE_URL = "https://matejzgela.from.hr";
 
+function getSafeEnvHttpsUrl(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+export const BOOKING_URL = getSafeEnvHttpsUrl(import.meta.env.VITE_BOOKING_URL);
+export const DEMO_VIDEO_URL = getSafeEnvHttpsUrl(import.meta.env.VITE_DEMO_VIDEO_URL);
+
+export interface HiringSpec {
+  readonly label: string;
+  readonly value: string;
+}
+
+export const HIRING_SPECS: readonly HiringSpec[] = [
+  { label: "Target", value: "Senior / Staff FE · Full-Stack" },
+  { label: "Contract", value: "EU Citizen · Direct / EoR / B2B" },
+  { label: "Overlap", value: "CET · 4h+ US East · EU / UK" },
+  { label: "Core Stack", value: "TS · Angular · React · Node" },
+];
+
+export function buildSlackBrief(bookingUrl: string = BOOKING_URL): string {
+  const lines = [
+    "Matej Žgela — Senior Frontend & Full-Stack Engineer (Pula, Croatia · CET)",
+    "• 4 yrs Cognism: micro-frontend arch, 2 UI migrations (ng-zorro → Kendo → PrimeNG), ~70% Standalone + Signals, -25% render overhead, 150+ PR reviews/yr.",
+    "• Core stack: TypeScript, Angular, React 19, Node.js 22, Python/FastAPI, PostgreSQL/PostGIS, SQLite (WAL), React Native / Expo.",
+    "• Education & roots: MSc CS · Guest Frontend Lecturer (Algebra Univ.) · QA/CI-CD at In2 Group.",
+    `• Live bare-metal portfolio: ${SITE_URL} (CV: ${SITE_URL}/MatejZgela_CV.pdf)`,
+  ];
+  if (bookingUrl) {
+    lines.push(`• Book 15-min intro: ${bookingUrl}`);
+  } else {
+    lines.push("• Email: mat.zgela@gmail.com");
+  }
+  return lines.join("\n");
+}
+
 export const PHONE_CLOUD_REPO_URL = "https://github.com/MatejZgela/phone-cloud";
 export const PHONE_CLOUD_ACTUATOR_URL =
   "https://github.com/MatejZgela/phone-cloud/blob/master/server.js";

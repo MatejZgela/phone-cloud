@@ -28,17 +28,16 @@ function nodeLabelClass(tone: "emerald" | "amber" | "neutral" = "neutral"): stri
 
 export function ProjectDiagram({ diagram }: ProjectDiagramProps) {
   return (
-    <div
-      role="img"
-      aria-label="Redacted architecture diagram"
+    <figure
+      aria-label={`Architecture diagram: ${diagram.title}`}
       className="rounded-lg border border-[var(--border-hairline)] bg-[#06080a] p-2.5"
     >
-      <div className="mb-2 flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-wider">
+      <figcaption className="mb-2 flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-wider">
         <span className="text-[var(--text-muted)]">{diagram.title}</span>
         <span className="shrink-0 rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[8px] font-semibold text-amber-300">
           Redacted
         </span>
-      </div>
+      </figcaption>
 
       <p className="mb-2 rounded border border-emerald-500/30 bg-emerald-500/[0.06] px-2 py-1 font-mono text-[8.5px] uppercase tracking-wider text-emerald-300">
         {diagram.boundaryLabel}
@@ -71,6 +70,6 @@ export function ProjectDiagram({ diagram }: ProjectDiagramProps) {
           </div>
         ))}
       </div>
-    </div>
+    </figure>
   );
 }

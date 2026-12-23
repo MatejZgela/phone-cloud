@@ -4,38 +4,90 @@ import {
   ARCHITECTURE_TRADEOFFS,
   HARDWARE_HARDENING,
 } from "../../data/profile";
-import { ArrowUpRightIcon, ChevronDownIcon } from "../Icons";
+import { formatUptime } from "../../lib/format";
+import { useOsStore } from "../../stores/useOsStore";
+import { useTelemetryStore } from "../../stores/useTelemetryStore";
+import { AlertTriangleIcon, ArrowUpRightIcon, ChevronDownIcon } from "../Icons";
 
 export function ArchitectureScreen() {
-  const [selectedNodeId, setSelectedNodeId] = useState<string>(
-    ARCHITECTURE_NODES[0]?.id ?? "tunnel",
+  const selectedItemId = useOsStore((s) => s.selectedItemId);
+  const setSelectedItemId = useOsStore((s) => s.setSelectedItemId);
+  const data = useTelemetryStore((s) => s.data);
+  const ssePulseSeq = useTelemetryStore((s) => s.ssePulseSeq);
+  const hardwareCameraPhase = useTelemetryStore((s) => s.hardwareCameraPhase);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
+  const failoverDrill = useTelemetryStore((s) => s.failoverDrill);
+
+  const [localNodeId, setLocalNodeId] = useState<string>(
+    selectedItemId ?? ARCHITECTURE_NODES[0]?.id ?? "tunnel",
   );
   const [openTradeoffId, setOpenTradeoffId] = useState<string>(
     ARCHITECTURE_TRADEOFFS[0]?.id ?? "battery-cap",
   );
 
+  const activeNodeId =
+    selectedItemId && ARCHITECTURE_NODES.some((n) => n.id === selectedItemId)
+      ? selectedItemId
+      : localNodeId;
   const activeNode =
-    ARCHITECTURE_NODES.find((node) => node.id === selectedNodeId) ??
+    ARCHITECTURE_NODES.find((node) => node.id === activeNodeId) ??
     ARCHITECTURE_NODES[0];
+
+  const isPinging =
+    hardwareCameraPhase === "intent_sent" || hardwareCameraPhase === "motor_up";
+
+  function selectNode(nodeId: string) {
+    setLocalNodeId(nodeId);
+    setSelectedItemId(nodeId, false);
+  }
+
+  function getLiveNodeStat(nodeId: string): string | null {
+    if (!data || failoverMode) return null;
+    switch (nodeId) {
+      case "tunnel":
+        return data.activeStreams !== undefined
+          ? `${data.activeStreams}/${data.maxStreams ?? 50} SSE`
+          : null;
+      case "termux":
+        return formatUptime(data.uptimeSec);
+      case "node":
+        return `${data.memUsedPct}% RAM`;
+      case "hardware":
+        return isPinging ? "LIVE" : `${data.totalPings} pings`;
+      default:
+        return null;
+    }
+  }
+
+  function triggerChaosDrill() {
+    window.location.href = `${window.location.pathname}?failover_drill=1#architecture`;
+  }
+
+  function exitChaosDrill() {
+    window.location.href = `${window.location.pathname}#architecture`;
+  }
 
   return (
     <div className="os-scroll-hidden h-full w-full space-y-3 px-3 py-2.5">
-      {/* Interactive 4-Node Pipeline */}
+      {/* Interactive 4-Node Live Packet Pipeline */}
       <section aria-label="4-node system pipeline">
         <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
           <span>Zero-Port Pipeline (Tap Node)</span>
-          <span className="text-emerald-400">4 NODES</span>
+          <span className={isPinging ? "text-amber-400" : "text-emerald-400"}>
+            {isPinging ? "COMMAND PKT" : "4 NODES"}
+          </span>
         </div>
 
         <ol className="space-y-1">
           {ARCHITECTURE_NODES.map((node, idx) => {
             const isSelected = node.id === activeNode?.id;
+            const liveStat = getLiveNodeStat(node.id);
             return (
               <li key={node.id}>
                 <button
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedNodeId(node.id)}
+                  onClick={() => selectNode(node.id)}
                   className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${
                     isSelected
                       ? "border-emerald-500/60 bg-emerald-500/10"
@@ -59,15 +111,36 @@ export function ArchitectureScreen() {
                       {node.subtitle}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
-                    {node.sourceFile}
-                  </span>
+                  <div className="flex shrink-0 flex-col items-end gap-0.5 font-mono">
+                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-1.5 py-0.5 text-[9px] text-[var(--text-secondary)]">
+                      {node.sourceFile}
+                    </span>
+                    {liveStat ? (
+                      <span className="text-[8.5px] tabular-nums text-emerald-400/90">
+                        {liveStat}
+                      </span>
+                    ) : null}
+                  </div>
                 </button>
                 {idx < ARCHITECTURE_NODES.length - 1 ? (
                   <div
                     aria-hidden="true"
-                    className="mx-auto h-1.5 w-[1px] bg-emerald-500/45"
-                  />
+                    className="relative mx-auto flex h-3 w-4 items-center justify-center"
+                  >
+                    <div
+                      className={`h-full w-[1px] ${
+                        isPinging ? "bg-amber-400/70" : "bg-emerald-500/45"
+                      }`}
+                    />
+                    {isPinging ? (
+                      <span className="arch-packet-down absolute top-0 h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    ) : ssePulseSeq > 0 && !failoverMode ? (
+                      <span
+                        key={`${node.id}-${ssePulseSeq}`}
+                        className="arch-packet-up absolute bottom-0 h-1 w-1 rounded-full bg-emerald-400"
+                      />
+                    ) : null}
+                  </div>
                 ) : null}
               </li>
             );
@@ -97,6 +170,31 @@ export function ArchitectureScreen() {
         ) : null}
       </section>
 
+      {/* Live Cloudflare Edge Failover Chaos Drill */}
+      <section
+        aria-label="Edge failover chaos drill"
+        className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-2.5"
+      >
+        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-amber-300">
+          <AlertTriangleIcon className="h-3 w-3 shrink-0" />
+          <span>{failoverDrill ? "Chaos Drill Active" : "Edge Failover Chaos Drill"}</span>
+        </div>
+        <p className="mt-1 text-[10.5px] leading-snug text-[var(--text-secondary)]">
+          {failoverDrill
+            ? "You are viewing the real Cloudflare Worker static mirror for this tab only—the Mi 9T origin was bypassed."
+            : "Test the Cloudflare Worker static fallback for your tab only (zero impact on the Mi 9T or other visitors)."}
+        </p>
+        <button
+          type="button"
+          onClick={failoverDrill ? exitChaosDrill : triggerChaosDrill}
+          className="mt-2 w-full cursor-pointer rounded-md border border-amber-500/45 bg-amber-500/15 px-3 py-1.5 font-mono text-[10px] font-semibold text-amber-200 transition-colors hover:bg-amber-500/25"
+        >
+          {failoverDrill
+            ? "Reconnect to Mi 9T Origin →"
+            : "Simulate Pula Fiber Cut →"}
+        </button>
+      </section>
+
       {/* Architecture Tradeoffs */}
       <section aria-label="Architecture tradeoffs">
         <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -116,7 +214,7 @@ export function ArchitectureScreen() {
                   aria-expanded={isOpen}
                   onClick={() => {
                     setOpenTradeoffId(isOpen ? "" : item.id);
-                    setSelectedNodeId(item.relatedNodeId);
+                    selectNode(item.relatedNodeId);
                   }}
                   className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-left"
                 >

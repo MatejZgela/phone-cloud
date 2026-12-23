@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PingDeskCard } from "../components/PingDeskCard";
+import { TelegramAckNotification } from "../components/TelegramAckNotification";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
 
 describe("PingDeskCard", () => {
@@ -83,7 +84,8 @@ describe("PingDeskCard", () => {
 
   it("handles 429 per-IP rate limit without retryAfterSec cleanly and without NaN", async () => {
     const user = userEvent.setup();
-    const ipMessage = "You already woke up the desk camera recently. Try again in 15 minutes.";
+    const ipMessage =
+      "Desk camera rate limit reached for this network (2 pings / 15 min). Please try again in 15 minutes.";
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify({ error: ipMessage }), {
         status: 429,
@@ -172,7 +174,12 @@ describe("PingDeskCard", () => {
       );
     });
 
-    render(<PingDeskCard />);
+    render(
+      <>
+        <TelegramAckNotification />
+        <PingDeskCard />
+      </>,
+    );
 
     expect(screen.getByText(/why no live camera feed\?/i)).toBeInTheDocument();
     const sourceLinks = screen.getAllByRole("link", { name: /server\.js/i });
@@ -207,5 +214,72 @@ describe("PingDeskCard", () => {
         screen.getByText(/matej saw the camera pop up and waved back from pula!/i),
       ).toBeInTheDocument();
     });
+  });
+
+  it("disables the button proactively before clicking when per-IP quota is exhausted", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    useTelemetryStore.getState().applyPingQuota({
+      limit: 2,
+      remaining: 0,
+      resetSec: 480,
+    });
+
+    render(<PingDeskCard />);
+
+    const btn = screen.getByRole("button", { name: /desk camera limit reached · 8m 00s/i });
+    expect(btn).toBeDisabled();
+    expect(screen.getByText(/0\/2 left · resets 8m 00s/i)).toBeInTheDocument();
+    expect(screen.getByText(/ready again in 8m 00s/i)).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("reconciles edge failover 503 as success when SSE trace already confirmed MOTOR_UP", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (_url, init) => {
+      const parsedBody = JSON.parse(String(init?.body || "{}")) as { pingId?: string };
+      useTelemetryStore.getState().appendPingTrace({
+        pingId: parsedBody.pingId || "",
+        stage: "MOTOR_UP",
+        detail: "am=confirmed (120ms) · holding 3500ms",
+        status: "ok",
+        elapsedMs: 120,
+      });
+      return new Response(
+        JSON.stringify({
+          error: "Mi 9T origin offline — viewing edge failover mirror",
+          failover: true,
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    render(<PingDeskCard />);
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/camera raised on matej’s desk in pula!/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/viewing edge failover mirror/i)).not.toBeInTheDocument();
+  });
+
+  it("never shows edge failover mirror copy while SSE is live if actuator proxy times out", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: "Mi 9T origin offline — viewing edge failover mirror",
+          failover: true,
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<PingDeskCard />);
+    await user.click(screen.getByRole("button", { name: /ping matej's desk/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/mi 9t is still online/i);
+    });
+    expect(screen.queryByText(/viewing edge failover mirror/i)).not.toBeInTheDocument();
   });
 });

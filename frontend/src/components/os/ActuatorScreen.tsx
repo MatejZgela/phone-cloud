@@ -1,10 +1,20 @@
+import { Suspense, lazy } from "react";
 import { formatBatteryTemp, formatCooldown } from "../../lib/format";
 import { useTelemetryStore } from "../../stores/useTelemetryStore";
 import { PingDeskCard } from "../PingDeskCard";
 
+const SignedLedgerPanel = lazy(() =>
+  import("../SignedLedgerPanel").then((m) => ({ default: m.SignedLedgerPanel })),
+);
+
 export function ActuatorScreen() {
   const data = useTelemetryStore((s) => s.data);
+  const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
+  const ipPingsLimit = useTelemetryStore((s) => s.ipPingsLimit);
+  const ipPingsRemaining = useTelemetryStore((s) => s.ipPingsRemaining);
+  const ipRateLimitMessage = useTelemetryStore((s) => s.ipRateLimitMessage);
+  const ipRateLimitResetSec = useTelemetryStore((s) => s.ipRateLimitResetSec);
   const pingTrace = useTelemetryStore((s) => s.pingTrace);
   const pingAck = useTelemetryStore((s) => s.pingAck);
   const hardwareCameraPhase = useTelemetryStore((s) => s.hardwareCameraPhase);
@@ -13,6 +23,7 @@ export function ActuatorScreen() {
     hardwareCameraPhase === "intent_sent" || hardwareCameraPhase === "motor_up";
   const isRetracting = hardwareCameraPhase === "home_return";
   const isError = hardwareCameraPhase === "error";
+  const isIpLimited = ipRateLimitMessage !== null || ipPingsRemaining === 0;
 
   const phaseLabel =
     hardwareCameraPhase === "motor_up"
@@ -27,7 +38,7 @@ export function ActuatorScreen() {
 
   const statusDotClass = isRising
     ? "bg-rose-500 animate-pulse"
-    : isRetracting || cooldownDisplaySec > 0
+    : isRetracting || cooldownDisplaySec > 0 || isIpLimited
       ? "bg-amber-500"
       : isError
         ? "bg-rose-500"
@@ -43,7 +54,13 @@ export function ActuatorScreen() {
 
   const batteryTempText = data ? formatBatteryTemp(data.batteryTempC) : "—";
   const cooldownText =
-    cooldownDisplaySec > 0 ? `CD ${formatCooldown(cooldownDisplaySec)}` : "READY";
+    cooldownDisplaySec > 0
+      ? `CD ${formatCooldown(cooldownDisplaySec)}`
+      : isIpLimited
+        ? ipRateLimitResetSec > 0
+          ? `LIMIT ${formatCooldown(ipRateLimitResetSec)}`
+          : `0/${ipPingsLimit ?? 2} LEFT`
+        : "READY";
 
   const hasTelegramOk = pingTrace.some((item) => item.stage === "TELEGRAM_OK");
   const hasTelegramSkip = pingTrace.some((item) => item.stage === "TELEGRAM_SKIP");
@@ -70,7 +87,7 @@ export function ActuatorScreen() {
           </span>
           <span
             className={`tabular-nums ${
-              cooldownDisplaySec > 0 ? "text-amber-400" : "text-emerald-400"
+              cooldownDisplaySec > 0 || isIpLimited ? "text-amber-400" : "text-emerald-400"
             }`}
           >
             {cooldownText}
@@ -104,6 +121,12 @@ export function ActuatorScreen() {
           </div>
         </div>
       </section>
+
+      {!failoverMode ? (
+        <Suspense fallback={null}>
+          <SignedLedgerPanel />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

@@ -2,38 +2,63 @@ import { PROFILE } from "../data/profile";
 import { trackEvent } from "../lib/analytics";
 import { useOsStore } from "../stores/useOsStore";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
-import { DownloadIcon } from "./Icons";
+import type { PopCount } from "../types/api";
+import { DownloadIcon, SearchIcon, XrayIcon } from "./Icons";
+
+const EMPTY_POPS: readonly PopCount[] = [];
 
 export function WorkstationTopBar() {
   const status = useTelemetryStore((s) => s.status);
   const failoverMode = useTelemetryStore((s) => s.failoverMode);
+  const failoverDrill = useTelemetryStore((s) => s.failoverDrill);
+  const activeStreams = useTelemetryStore((s) => s.data?.activeStreams ?? null);
+  const maxStreams = useTelemetryStore((s) => s.data?.maxStreams ?? null);
+  const activePops = useTelemetryStore((s) => s.data?.activePops ?? EMPTY_POPS);
   const openApp = useOsStore((s) => s.openApp);
+  const toggleWireXray = useOsStore((s) => s.toggleWireXray);
+  const toggleCommandPalette = useOsStore((s) => s.toggleCommandPalette);
 
   const statusText = failoverMode
-    ? "EDGE FAILOVER · MI 9T OFFLINE"
+    ? failoverDrill
+      ? "EDGE FAILOVER DRILL · SIMULATED CUT"
+      : "EDGE FAILOVER · MI 9T OFFLINE"
     : status === "live"
       ? "LIVE SSE TELEMETRY"
-      : status === "offline"
-        ? "SSE OFFLINE"
-        : status === "reconnecting"
-          ? "SSE RECONNECTING"
-          : "SSE CONNECTING";
+      : status === "snapshot"
+        ? "HIGH TRAFFIC · SNAPSHOT MODE"
+        : status === "offline"
+          ? "SSE OFFLINE"
+          : status === "reconnecting"
+            ? "SSE RECONNECTING"
+            : "SSE CONNECTING";
 
   const dotClass = failoverMode
     ? "bg-amber-500"
     : status === "live"
       ? "bg-emerald-500 animate-pulse"
-      : status === "offline"
-        ? "bg-rose-500"
-        : "bg-amber-500 animate-pulse";
+      : status === "snapshot"
+        ? "bg-amber-400"
+        : status === "offline"
+          ? "bg-rose-500"
+          : "bg-amber-500 animate-pulse";
 
   const textClass = failoverMode
     ? "text-amber-400"
     : status === "live"
       ? "text-emerald-400"
-      : status === "offline"
-        ? "text-rose-400"
-        : "text-amber-400";
+      : status === "snapshot"
+        ? "text-amber-300"
+        : status === "offline"
+          ? "text-rose-400"
+          : "text-amber-400";
+
+  const popSummary =
+    activePops.length > 0
+      ? activePops
+          .slice(0, 3)
+          .map((item) => `${item.pop}(${item.count})`)
+          .join(" ")
+      : "";
 
   return (
     <header className="hidden lg:flex h-[52px] shrink-0 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-6 backdrop-blur-sm">
@@ -43,16 +68,42 @@ export function WorkstationTopBar() {
           <span className="text-[var(--text-muted)]">//</span>
           <span className="text-[var(--text-muted)]">PHONE CLOUD</span>
         </div>
-        <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] tracking-widest">
-          <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
-          <span className={textClass}>{statusText}</span>
+        <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] tracking-widest tabular-nums">
+          <span className="inline-flex items-center gap-1.5">
+            <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+            <span className={textClass}>{statusText}</span>
+          </span>
+          {activeStreams !== null && maxStreams !== null && !failoverMode ? (
+            <span className="text-[var(--text-muted)]">
+              · {activeStreams}/{maxStreams} SSE{popSummary ? ` · ${popSummary}` : ""}
+            </span>
+          ) : null}
         </div>
       </div>
 
-      <div className="font-mono text-[11px] tracking-[0.14em] text-[var(--text-muted)]">
-        <span className="font-semibold text-[var(--text-primary)]">MatejOS v1.0</span>
-        <span className="mx-2 text-white/20">//</span>
-        <span>VIRTUAL PHONE OS PORTFOLIO</span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleCommandPalette}
+          aria-label="Open command palette"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--text-muted)] transition-colors hover:border-white/25 hover:text-[var(--text-primary)]"
+        >
+          <SearchIcon className="h-3 w-3" />
+          <span>Jump / Actions</span>
+          <kbd className="rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-1 py-0.5 text-[9px] text-[var(--text-secondary)]">
+            ⌘K
+          </kbd>
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleWireXray}
+          aria-label="Toggle SSE Wire X-Ray Inspector"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--text-muted)] transition-colors hover:border-emerald-500/45 hover:text-emerald-300"
+        >
+          <XrayIcon className="h-3 w-3" />
+          <span>Wire X-Ray</span>
+        </button>
       </div>
 
       <div className="flex items-center gap-3">
