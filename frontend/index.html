@@ -6,10 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>Matej Žgela — Senior Frontend &amp; Full-Stack Engineer | MatejOS</title>
+    <title>Matej Žgela — Senior FE, Full-Stack, Product, FDE &amp; AI Engineer | MatejOS</title>
     <meta
       name="description"
-      content="Matej Žgela — Senior Frontend & Full-Stack Software Engineer specializing in Angular, React, TypeScript, and Node.js (4 years at Cognism). Live bare-metal portfolio hosted on a 2019 Xiaomi Mi 9T in Pula, Croatia."
+      content="Matej Žgela — Senior Frontend, Full-Stack, Product, Forward Deployed & AI Software Engineer (4 years at Cognism, MSc CS). Angular, React, TypeScript, Node.js, Python/FastAPI, PostGIS & Gemini AI. Live bare-metal portfolio hosted on a 2019 Xiaomi Mi 9T in Pula, Croatia."
     />
     <link rel="canonical" href="https://matejzgela.from.hr/" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Plaintext Summary" />
@@ -20,11 +20,11 @@
     <meta property="og:site_name" content="MatejOS — Bare-Metal Phone Cloud" />
     <meta
       property="og:title"
-      content="Matej Žgela — Senior Frontend & Full-Stack Software Engineer"
+      content="Matej Žgela — Senior FE, Full-Stack, Product, FDE & AI Engineer"
     />
     <meta
       property="og:description"
-      content="Angular, React, TypeScript & Node.js engineer (4 years at Cognism) in Pula, Croatia. Explore production case studies and live telemetry served from a bare-metal 2019 Xiaomi Mi 9T."
+      content="TypeScript, Angular, React, Node.js, Python/FastAPI, PostGIS & Gemini AI engineer (4 years at Cognism, MSc CS) in Pula, Croatia. Interactive architecture labs and live telemetry served from a bare-metal 2019 Xiaomi Mi 9T."
     />
     <meta property="og:url" content="https://matejzgela.from.hr/" />
     <meta property="og:image" content="https://matejzgela.from.hr/og-image.png" />
@@ -32,18 +32,18 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Matej Žgela — Senior Frontend & Full-Stack Software Engineer, Bare-Metal Phone Cloud on Xiaomi Mi 9T"
+      content="Matej Žgela — Senior Frontend, Full-Stack, Product, FDE & AI Software Engineer, Bare-Metal Phone Cloud on Xiaomi Mi 9T"
     />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Matej Žgela — Senior Frontend & Full-Stack Software Engineer"
+      content="Matej Žgela — Senior FE, Full-Stack, Product, FDE & AI Engineer"
     />
     <meta
       name="twitter:description"
-      content="Angular, React, TypeScript & Node.js engineer (4 years at Cognism) in Pula, Croatia — case studies and live telemetry served from a 2019 Xiaomi Mi 9T."
+      content="4 years at Cognism · MSc CS · FE, Full-Stack, Product, FDE & AI engineering — interactive labs and live telemetry served from a 2019 Xiaomi Mi 9T."
     />
     <meta name="twitter:image" content="https://matejzgela.from.hr/og-image.png" />
 
@@ -57,8 +57,8 @@
             "@id": "https://matejzgela.from.hr/#person",
             "name": "Matej Žgela",
             "alternateName": "Matej Zgela",
-            "jobTitle": "Senior Frontend & Full-Stack Software Engineer",
-            "disambiguatingDescription": "Senior Frontend & Full-Stack Software Engineer in Pula, Croatia (Cognism, In2 Group, Algebra University, MSc Computer Science at Juraj Dobrila University of Pula) — distinct from academic geographers/climatologists sharing the same name.",
+            "jobTitle": "Senior Frontend, Full-Stack, Product, Forward Deployed & AI Software Engineer",
+            "disambiguatingDescription": "Senior Frontend, Full-Stack, Product, Forward Deployed & AI Software Engineer in Pula, Croatia (Cognism, In2 Group, Algebra University, MSc Computer Science at Juraj Dobrila University of Pula) — distinct from academic geographers/climatologists sharing the same name.",
             "url": "https://matejzgela.from.hr/",
             "email": "mailto:mat.zgela@gmail.com",
             "knowsLanguage": ["Croatian", "English"],
@@ -82,11 +82,19 @@
               "React",
               "React Native",
               "Node.js",
+              "Python",
+              "FastAPI",
+              "Gemini AI",
+              "Product Engineering",
+              "Forward Deployed Engineering",
               "Micro-Frontend Architecture",
               "Offline-First Systems",
               "WebCrypto",
               "PostgreSQL",
+              "PostGIS",
               "SQLite",
+              "Cloudflare Workers",
+              "Zero-Trust CI/CD",
               "Sentry"
             ]
           },
@@ -137,7 +145,13 @@
           <li><strong>Ingress &amp; Process Supervision:</strong> Cloudflare Zero Trust Tunnel (<code>--protocol http2</code>, zero open router ports) into loopback Express, supervised by <code>termux-services</code> (<code>runit</code>) because PM2 crash-loops on Android 17 <code>/proc/uptime</code> restrictions.</li>
           <li><strong>Camera Actuator &amp; Abuse Protection:</strong> Argument-safe <code>execFile(&quot;am&quot;, ...)</code> intent (3500ms hold, HOME return, zero shell interpolation) protected by a 60s global mutex/cooldown (checked before the per-IP limit) and 2 req / 15m per-IP rate limit keyed on <code>CF-Connecting-IP</code>, plus global/per-IP SSE caps. Trace stages reflect server-side OS intent execution timing rather than hardware sensor feedback.</li>
           <li><strong>Privacy &amp; Data-Minimization Boundary:</strong> Front optical lens physically covered and OS mic blocked system-wide; Tier 1 analytics use daily-salted SHA-256 pseudonymous hashes (previous-day salts discarded at UTC rollover, no raw IPs), Tier 2 cookies/Sentry Replay require explicit opt-in, visits/events older than 90 days are deleted, and visitor-submitted ping text fields are scrubbed after 90 days.</li>
-          <li><strong>Single-Node Primary &amp; Optional Edge Failover:</strong> Intentional single-node home lab with an 80% battery charge cap for Li-ion longevity; an optional Cloudflare Worker static edge failover mirror (<code>edge-failover/worker.js</code>, ready for edge deployment) can keep the portfolio and CV reachable if residential fiber or hardware goes offline, while GitHub and LinkedIn remain independent.</li>
+          <li><strong>Live Edge Failover &amp; Zero-Trust CI/CD:</strong> Single-node home lab primary with an 80% battery charge cap and 4,000mAh Li-Ion UPS failover alerts, fronted by a live Cloudflare Worker (<code>edge-failover/worker.js</code>) with a 5s snapshot micro-cache and Cloudflare Pages mirror (<code>phone-cloud-mirror.pages.dev</code>). Every push runs 81 automated tests and deploys Pages, Worker, and the Mi 9T over Cloudflare Access SSH with a pinned host key.</li>
+        </ul>
+        <h2>Interactive Engineering Labs &amp; Verifiable Proofs</h2>
+        <ul>
+          <li><strong>Cognism Strangler-Fig &amp; 48-Cell Render Profiler:</strong> Live <code>ng-zorro</code> → Kendo UI → PrimeNG adapter swap preserving state, plus real React <code>48/48</code> vs <code>1/48</code> commit measurements.</li>
+          <li><strong>Staff PR Review Sandbox:</strong> 3 realistic diffs (RxJS race condition, Zustand selector storm, Node shell injection) with failure modes, minimal patches, and ego-free mentoring notes.</li>
+          <li><strong>Ed25519 Actuation Receipts (<code>/r/:pingId</code>):</strong> Zero-PII hash-chained hardware logs verifiable in-browser via WebCrypto or a zero-dep Node 22 CLI one-liner, plus live <code>curl https://matejzgela.from.hr</code> terminal dossier.</li>
         </ul>
         <h2>Experience</h2>
         <ul>
@@ -154,7 +168,7 @@
           <li><strong>CrewSignum (2026 · Commercial / Solo):</strong> Field and construction crews clock in reliably without cell signal, syncing shifts automatically while cutting database RLS latency from &gt;800ms to &lt;15ms via <code>expo-sqlite</code>, on-device geofencing, and PostGIS. (Private / commercial — walkthrough on request)</li>
           <li><strong>ProTaxi Pula (2026 · Client / Commercial):</strong> Fast mobile booking site shipping 7.65 KB gz initial JS (972ms LCP, 0.0135 CLS) with strict CSP and 0 automated WCAG 2.2 AA violations (axe-core/Playwright) (<a href="https://taxi-pula.eu" style="color:#34d399">Live Site</a>).</li>
         </ul>
-        <h2>Additional Selected Projects (4)</h2>
+        <h2>Additional Selected Projects (5)</h2>
         <ul>
           <li><strong>Istria Villa Sentinel (2026 · Commercial / Solo):</strong> Protects luxury vacation homes with tamper-evident insurance inspections and IoT alerts — keeping owner PII and raw GPS inside a local FaceID-gated SQLite vault behind an enforced Zod outbound PII guard. (Private / commercial — walkthrough on request)</li>
           <li><strong>Mandrač Loyalty &amp; POS Companion (2026 · Commercial / Solo):</strong> Multi-location hospitality loyalty app preventing staff fraud and rounding drift in 10,611 LOC strict TypeScript (4 runtime deps, scratch ISO QR encoder, 41/41 Vitest tests). (Private / commercial — walkthrough on request)</li>

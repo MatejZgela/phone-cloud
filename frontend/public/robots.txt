@@ -15,10 +15,12 @@ User-agent: Bingbot
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /for/
 
 User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /for/
 
 Sitemap: https://matejzgela.from.hr/sitemap.xml
