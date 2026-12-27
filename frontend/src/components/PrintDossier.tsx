@@ -1,9 +1,16 @@
-import { PROFILE } from "../data/profile";
+import { BOOKING_URL, EXPERIENCE, HIRING_SPECS, PROFILE } from "../data/profile";
 import { PROJECTS } from "../data/projects";
-import { EXPERIENCE } from "../data/profile";
+import { getRoleLensMeta, sortProjectsForLens } from "../lib/roleLens";
+import { useOsStore } from "../stores/useOsStore";
 
 export function PrintDossier() {
-  const flagships = PROJECTS.filter((p) => p.featured);
+  const roleLens = useOsStore((s) => s.roleLens);
+  const lensMeta = getRoleLensMeta(roleLens);
+  const flagships = sortProjectsForLens(
+    PROJECTS.filter((p) => p.featured),
+    roleLens,
+  );
+
   return (
     <article
       aria-label="Printable engineering brief"
@@ -15,7 +22,7 @@ export function PrintDossier() {
             <h1 className="text-2xl font-bold tracking-tight">{PROFILE.name}</h1>
             <p className="text-sm font-medium text-neutral-700">{PROFILE.role}</p>
             <p className="mt-1 font-mono text-xs text-neutral-600">
-              {PROFILE.primaryStack}
+              {lensMeta.briefHeading} · {lensMeta.highlightTag}
             </p>
           </div>
           <div className="text-right font-mono text-xs text-neutral-600">
@@ -23,7 +30,17 @@ export function PrintDossier() {
             <p>EU, UK, US &amp; Global Remote</p>
             <p>mat.zgela@gmail.com</p>
             <p>matejzgela.from.hr</p>
+            {BOOKING_URL ? <p>{BOOKING_URL}</p> : null}
           </div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-4 gap-2 text-[10px]">
+          {HIRING_SPECS.map((spec) => (
+            <div key={spec.label} className="border border-neutral-200 px-2 py-1">
+              <span className="block font-mono uppercase text-neutral-500">{spec.label}</span>
+              <span className="font-semibold text-neutral-900">{spec.value}</span>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -63,7 +80,7 @@ export function PrintDossier() {
 
       <section className="mt-4">
         <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-neutral-500">
-          Flagship Case Studies
+          Flagship Case Studies ({lensMeta.shortLabel} Order)
         </h2>
         <div className="mt-2 grid grid-cols-1 gap-2">
           {flagships.map((project) => (

@@ -1,8 +1,15 @@
 import { Suspense, lazy } from "react";
-import { EXPERIENCE } from "../data/profile";
+import {
+  BOOKING_URL,
+  EXPERIENCE,
+  MAILTO_INTRO_URL,
+  PROFILE,
+} from "../data/profile";
 import { PROJECTS } from "../data/projects";
+import { trackEvent } from "../lib/analytics";
 import { useOsStore } from "../stores/useOsStore";
-import { ArrowLeftIcon } from "./Icons";
+import { HandoffKitMenu } from "./HandoffKitMenu";
+import { ArrowLeftIcon, CalendarIcon, CameraIcon, DownloadIcon } from "./Icons";
 import { ArchitectureScreen } from "./os/ArchitectureScreen";
 import { ProjectDiagram } from "./os/ProjectDiagram";
 import { TelemetryScreen } from "./os/TelemetryScreen";
@@ -12,6 +19,12 @@ const WebCryptoChunkLab = lazy(() =>
 );
 const RayCastingGeofenceLab = lazy(() =>
   import("./labs/RayCastingGeofenceLab").then((m) => ({ default: m.RayCastingGeofenceLab })),
+);
+const CognismArchitectureLab = lazy(() =>
+  import("./labs/CognismArchitectureLab").then((m) => ({ default: m.CognismArchitectureLab })),
+);
+const PrReviewLab = lazy(() =>
+  import("./labs/PrReviewLab").then((m) => ({ default: m.PrReviewLab })),
 );
 const SignedLedgerPanel = lazy(() =>
   import("./SignedLedgerPanel").then((m) => ({ default: m.SignedLedgerPanel })),
@@ -23,6 +36,7 @@ export function DesktopWideReader() {
   const activeLabId = useOsStore((s) => s.activeLabId);
   const setWideReaderOpen = useOsStore((s) => s.setWideReaderOpen);
   const openLab = useOsStore((s) => s.openLab);
+  const openApp = useOsStore((s) => s.openApp);
 
   const activeProject =
     PROJECTS.find((p) => p.id === selectedItemId) ??
@@ -30,6 +44,8 @@ export function DesktopWideReader() {
     PROJECTS[0];
   const activeExperience =
     EXPERIENCE.find((e) => e.id === selectedItemId) ?? EXPERIENCE[0];
+
+  const introHref = BOOKING_URL || MAILTO_INTRO_URL;
 
   return (
     <aside
@@ -51,7 +67,7 @@ export function DesktopWideReader() {
         </span>
       </div>
 
-      <div className="os-scroll-hidden flex-1 min-h-0 p-5 space-y-4">
+      <div className="os-scroll-thin flex-1 min-h-0 p-5 space-y-4">
         {currentScreen === "projects" && activeProject ? (
           <>
             <div>
@@ -83,6 +99,8 @@ export function DesktopWideReader() {
                   >
                     {activeProject.labId === "webcrypto" ? (
                       <WebCryptoChunkLab />
+                    ) : activeProject.labId === "cognism-adapter" ? (
+                      <CognismArchitectureLab />
                     ) : (
                       <RayCastingGeofenceLab />
                     )}
@@ -173,6 +191,30 @@ export function DesktopWideReader() {
                 <li key={outcome}>{outcome}</li>
               ))}
             </ul>
+
+            {activeExperience.id === "cognism" ? (
+              <div className="space-y-2 pt-1">
+                {activeLabId === "pr-review" ? (
+                  <Suspense
+                    fallback={
+                      <div className="rounded-lg border border-[var(--border-hairline)] p-4 font-mono text-xs text-[var(--text-muted)]">
+                        Loading Staff PR Review Sandbox…
+                      </div>
+                    }
+                  >
+                    <PrReviewLab />
+                  </Suspense>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openLab("pr-review", "cognism")}
+                    className="w-full cursor-pointer rounded-lg border border-emerald-500/45 bg-emerald-500/10 px-4 py-2 font-mono text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                  >
+                    Launch Staff PR Review Sandbox →
+                  </button>
+                )}
+              </div>
+            ) : null}
           </div>
         ) : currentScreen === "architecture" ? (
           <ArchitectureScreen />
@@ -190,6 +232,41 @@ export function DesktopWideReader() {
           </Suspense>
         ) : null}
       </div>
+
+      {/* Pinned 44px Conversion Footer */}
+      <footer className="flex h-[44px] shrink-0 items-center justify-between gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)]/85 px-4 font-mono text-[10px]">
+        <div className="flex items-center gap-2">
+          <a
+            href={introHref}
+            target={BOOKING_URL ? "_blank" : undefined}
+            rel={BOOKING_URL ? "noreferrer" : undefined}
+            onClick={() => trackEvent("external_link", "wide-reader-book")}
+            className="inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-500"
+          >
+            <CalendarIcon className="h-3 w-3" />
+            <span>{BOOKING_URL ? "Book 15m" : "Intro"}</span>
+          </a>
+          <a
+            href={PROFILE.cvPath}
+            download={PROFILE.cvDownloadName}
+            onClick={() => trackEvent("cv_download", "wide-reader")}
+            className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2 py-1 text-[var(--text-secondary)] hover:border-emerald-500/45 hover:text-[var(--text-primary)]"
+          >
+            <DownloadIcon className="h-3 w-3" />
+            <span>CV</span>
+          </a>
+          <HandoffKitMenu compact openUp />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openApp("actuator")}
+          className="inline-flex cursor-pointer items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-amber-300 hover:border-amber-400"
+        >
+          <CameraIcon className="h-3 w-3" />
+          <span>Ping Desk</span>
+        </button>
+      </footer>
     </aside>
   );
 }

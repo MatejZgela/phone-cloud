@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node --import ./instrument.js server.js",
-    "check": "node --check instrument.js && node --check server.js",
+    "check": "node --check instrument.js && node --check server.js && node --check src/utils.js && node --check src/db.js && node --check src/hardware-actuator.js && node --check src/telemetry-broker.js && node --check src/telegram-bot.js && node --check src/analytics.js && node --check src/meta-renderer.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

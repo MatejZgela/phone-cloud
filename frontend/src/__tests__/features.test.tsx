@@ -49,14 +49,17 @@ describe("Upgraded Portfolio Features", () => {
     expect(screen.getByText(/synced 201/i)).toBeInTheDocument();
   });
 
-  it("reorders projects cleanly using allowlisted role lenses", () => {
-    const angularOrder = sortProjectsForLens(PROJECTS, "angular").map((p) => p.id);
-    expect(angularOrder[0]).toBe("cognism-architecture");
-    expect(angularOrder[1]).toBe("client-portal-ai");
+  it("reorders projects cleanly using allowlisted role lenses and normalizes legacy aliases", () => {
+    const frontendOrder = sortProjectsForLens(PROJECTS, "frontend").map((p) => p.id);
+    expect(frontendOrder[0]).toBe("cognism-architecture");
+    expect(frontendOrder[1]).toBe("phone-cloud");
 
-    const mobileOrder = sortProjectsForLens(PROJECTS, "mobile").map((p) => p.id);
-    expect(mobileOrder[0]).toBe("crewsignum");
-    expect(mobileOrder[1]).toBe("istria-villa-sentinel");
+    const aiOrder = sortProjectsForLens(PROJECTS, "ai").map((p) => p.id);
+    expect(aiOrder[0]).toBe("client-portal-ai");
+
+    const fdeOrder = sortProjectsForLens(PROJECTS, "fde").map((p) => p.id);
+    expect(fdeOrder[0]).toBe("phone-cloud");
+    expect(fdeOrder[1]).toBe("crewsignum");
   });
 
   it("filters and runs actions in CommandPalette via keyboard", async () => {

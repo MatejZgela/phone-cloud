@@ -5,6 +5,7 @@ import {
   isPingAckEvent,
   isPingQuota,
   isPingTraceEvent,
+  isPowerTransitionEvent,
   isTelemetryPayload,
   parseJsonSafely,
 } from "../types/api";
@@ -19,6 +20,7 @@ let source: EventSource | null = null;
 let pingTraceHandler: ((event: Event) => void) | null = null;
 let pingAckHandler: ((event: Event) => void) | null = null;
 let pingQuotaHandler: ((event: Event) => void) | null = null;
+let powerTransitionHandler: ((event: Event) => void) | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let snapshotTimer: ReturnType<typeof setInterval> | null = null;
 let cooldownTicker: ReturnType<typeof setInterval> | null = null;
@@ -98,10 +100,14 @@ function closeEventSource(): void {
       if (pingQuotaHandler) {
         source.removeEventListener("ping_quota", pingQuotaHandler);
       }
+      if (powerTransitionHandler) {
+        source.removeEventListener("power_transition", powerTransitionHandler);
+      }
     }
     pingTraceHandler = null;
     pingAckHandler = null;
     pingQuotaHandler = null;
+    powerTransitionHandler = null;
     source.onmessage = null;
     source.onerror = null;
     source.close();
@@ -232,9 +238,21 @@ function connectStream(): void {
       }
     };
 
+    powerTransitionHandler = (event: Event) => {
+      const data = (event as MessageEvent<string>).data;
+      if (typeof data !== "string") return;
+      const parsed = parseJsonSafely(data);
+      if (isPowerTransitionEvent(parsed)) {
+        const s = useTelemetryStore.getState();
+        s.recordWireFrame("power_transition", data);
+        s.applyPowerTransition(parsed);
+      }
+    };
+
     nextSource.addEventListener("ping_trace", pingTraceHandler);
     nextSource.addEventListener("ping_ack", pingAckHandler);
     nextSource.addEventListener("ping_quota", pingQuotaHandler);
+    nextSource.addEventListener("power_transition", powerTransitionHandler);
   }
 
   nextSource.onerror = () => {

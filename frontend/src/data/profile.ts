@@ -1,4 +1,8 @@
+import { getRoleLensMeta, type RoleLens } from "../lib/roleLens";
+
 export const SITE_URL = "https://matejzgela.from.hr";
+export const MAILTO_INTRO_URL =
+  "mailto:mat.zgela@gmail.com?subject=15-Min%20Engineering%20Intro";
 
 function getSafeEnvHttpsUrl(raw: unknown): string {
   if (typeof raw !== "string") return "";
@@ -21,26 +25,41 @@ export interface HiringSpec {
 }
 
 export const HIRING_SPECS: readonly HiringSpec[] = [
-  { label: "Target", value: "Senior / Staff FE · Full-Stack" },
+  { label: "Target", value: "Senior FE · Full-Stack · Product · FDE · AI" },
   { label: "Contract", value: "EU Citizen · Direct / EoR / B2B" },
   { label: "Overlap", value: "CET · 4h+ US East · EU / UK" },
-  { label: "Core Stack", value: "TS · Angular · React · Node" },
+  { label: "Core Stack", value: "TS · Angular · React · Node · AI" },
 ];
 
-export function buildSlackBrief(bookingUrl: string = BOOKING_URL): string {
-  const lines = [
-    "Matej Žgela — Senior Frontend & Full-Stack Engineer (Pula, Croatia · CET)",
-    "• 4 yrs Cognism: micro-frontend arch, 2 UI migrations (ng-zorro → Kendo → PrimeNG), ~70% Standalone + Signals, -25% render overhead, 150+ PR reviews/yr.",
-    "• Core stack: TypeScript, Angular, React 19, Node.js 22, Python/FastAPI, PostgreSQL/PostGIS, SQLite (WAL), React Native / Expo.",
-    "• Education & roots: MSc CS · Guest Frontend Lecturer (Algebra Univ.) · QA/CI-CD at In2 Group.",
-    `• Live bare-metal portfolio: ${SITE_URL} (CV: ${SITE_URL}/MatejZgela_CV.pdf)`,
-  ];
-  if (bookingUrl) {
-    lines.push(`• Book 15-min intro: ${bookingUrl}`);
-  } else {
-    lines.push("• Email: mat.zgela@gmail.com");
+export function buildSlackBrief(
+  lens: RoleLens = "all",
+  mode: "slack" | "ats" = "slack",
+  bookingUrl: string = BOOKING_URL,
+): string {
+  const meta = getRoleLensMeta(lens);
+  const deepLink = lens === "all" ? SITE_URL : `${SITE_URL}/brief/${lens}`;
+  const metricLine = meta.proofMetrics.map((m) => `${m.value} ${m.label}`).join(" · ");
+  const contactLine = bookingUrl
+    ? `Book 15-min intro: ${bookingUrl}`
+    : "Email: mat.zgela@gmail.com";
+
+  if (mode === "ats") {
+    return [
+      `Matej Žgela — ${meta.label} (${metricLine})`,
+      "Location: Pula, Croatia (CET · 4h+ US East · EU/UK Remote · Direct/EoR/B2B)",
+      "Highlights: 4 yrs Cognism (10+ MFE features, 2 UI migrations, ~70% Signals, 150+ PRs/yr), In2 QA/CI-CD, Algebra Lecturer, MSc CS.",
+      `CV: ${SITE_URL}/MatejZgela_CV.pdf | Brief: ${deepLink} | ${contactLine}`,
+    ].join("\n");
   }
-  return lines.join("\n");
+
+  return [
+    `Matej Žgela — ${meta.briefHeading} (Pula, Croatia · CET)`,
+    `• Focus: ${meta.highlightTag} (${metricLine})`,
+    "• 4 yrs Cognism: micro-frontend arch, 2 UI migrations (ng-zorro → Kendo → PrimeNG), ~70% Standalone + Signals, -25% render overhead, 150+ PR reviews/yr.",
+    "• Broad delivery: TypeScript, Angular, React 19, Node.js 22, Python/FastAPI, PostgreSQL/PostGIS, SQLite WAL, Gemini AI workflows, React Native.",
+    `• Tailored live portfolio (runs on a 2019 Xiaomi Mi 9T): ${deepLink} (CV: ${SITE_URL}/MatejZgela_CV.pdf)`,
+    `• ${contactLine}`,
+  ].join("\n");
 }
 
 export const PHONE_CLOUD_REPO_URL = "https://github.com/MatejZgela/phone-cloud";

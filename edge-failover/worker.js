@@ -92,8 +92,10 @@ export function createFailoverHandler({
   fetchImpl = (...args) => globalThis.fetch(...args),
   originTimeoutMs = 4500,
   pingOriginTimeoutMs = 15000,
+  cacheImpl = typeof caches !== "undefined" && caches?.default ? caches.default : null,
+  snapshotCacheTtlSec = 5,
 } = {}) {
-  return async function handleRequest(request, env = {}) {
+  return async function handleRequest(request, env = {}, ctx = undefined) {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -107,6 +109,67 @@ export function createFailoverHandler({
           );
         }
         return originRes;
+      } catch {
+        return jsonFailoverResponse(
+          "Mi 9T origin offline — viewing edge failover mirror",
+        );
+      }
+    }
+
+    // 1b. 5-second edge micro-cache for /api/telemetry/snapshot to survive HN/viral spikes
+    if (pathname === "/api/telemetry/snapshot" && request.method === "GET") {
+      const cacheKey = new Request(url.toString(), { method: "GET" });
+      if (cacheImpl) {
+        try {
+          const cached = await cacheImpl.match(cacheKey);
+          if (cached) {
+            return cloneWithOriginHeaders(cached, ORIGIN_HEADER_VALUE, {
+              "X-Phone-Cloud-Cache": "HIT",
+            });
+          }
+        } catch {
+          // Ignore cache read failure
+        }
+      }
+      try {
+        const signal = createTimeoutSignal(originTimeoutMs);
+        const originRes = await fetchImpl(
+          request,
+          signal ? { signal } : undefined,
+        );
+        if (FAILOVER_STATUSES.has(originRes.status)) {
+          return jsonFailoverResponse(
+            "Mi 9T origin offline — viewing edge failover mirror",
+          );
+        }
+        const outHeaders = new Headers(originRes.headers);
+        outHeaders.set(FAILOVER_HEADER, ORIGIN_HEADER_VALUE);
+        outHeaders.set(FAILOVER_ARMED_HEADER, "true");
+        outHeaders.set("X-Phone-Cloud-Cache", "MISS");
+        if (originRes.ok) {
+          outHeaders.set("Cache-Control", `public, max-age=${snapshotCacheTtlSec}`);
+          const responseToReturn = new Response(originRes.body, {
+            status: originRes.status,
+            statusText: originRes.statusText,
+            headers: outHeaders,
+          });
+          if (cacheImpl) {
+            const putPromise = cacheImpl
+              .put(cacheKey, responseToReturn.clone())
+              .catch(() => undefined);
+            if (ctx && typeof ctx.waitUntil === "function") {
+              ctx.waitUntil(putPromise);
+            } else {
+              await putPromise;
+            }
+          }
+          return responseToReturn;
+        }
+        return new Response(originRes.body, {
+          status: originRes.status,
+          statusText: originRes.statusText,
+          headers: outHeaders,
+        });
       } catch {
         return jsonFailoverResponse(
           "Mi 9T origin offline — viewing edge failover mirror",
@@ -128,6 +191,9 @@ export function createFailoverHandler({
           return jsonFailoverResponse(
             "Mi 9T origin offline — viewing edge failover mirror",
           );
+        }
+        if (pathname === "/api/ping-status" || pathname === "/api/xray") {
+          return cloneWithOriginHeaders(originRes, ORIGIN_HEADER_VALUE);
         }
         return originRes;
       } catch (err) {

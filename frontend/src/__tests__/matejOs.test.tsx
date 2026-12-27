@@ -220,7 +220,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     await user.click(within(appsNav).getByRole("button", { name: /architecture/i }));
 
     expect(await screen.findByText("6 Architecture Tradeoffs")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /simulate pula fiber cut/i })).toBeInTheDocument();
+    expect(screen.getByText(/worker ready in repo/i)).toBeInTheDocument();
 
     for (const node of ARCHITECTURE_NODES) {
       expect(screen.getByText(node.title)).toBeInTheDocument();
@@ -287,18 +287,19 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     const user = userEvent.setup();
     render(<App />);
 
+    const shell = screen.getByTestId("matej-os-shell");
     const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
     await user.click(within(appsNav).getByRole("button", { name: /experience/i }));
 
-    expect(await screen.findByText(/-25%/)).toBeInTheDocument();
-    expect(screen.getByText(/150\+ prs\/year/i)).toBeInTheDocument();
+    expect(await within(shell).findByText(/-25%/)).toBeInTheDocument();
+    expect(within(shell).getByText(/150\+ prs\/year/i)).toBeInTheDocument();
     for (const item of EXPERIENCE) {
-      expect(screen.getByText(item.organization)).toBeInTheDocument();
+      expect(within(shell).getByText(item.organization)).toBeInTheDocument();
     }
 
-    await user.click(screen.getByRole("button", { name: /view architecture case study/i }));
-    expect(screen.getByTestId("matej-os-shell")).toHaveAttribute("data-screen", "projects");
-    expect(await screen.findByText(/strangler-fig ui migrations/i)).toBeInTheDocument();
+    await user.click(within(shell).getByRole("button", { name: /view architecture case study/i }));
+    expect(shell).toHaveAttribute("data-screen", "projects");
+    expect(await within(shell).findByText(/strangler-fig ui migrations/i)).toBeInTheDocument();
   });
 
   it("enters calm read-only failover mode without fake sparkline or fake 80% battery", async () => {
@@ -345,7 +346,7 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     expect(desktopCallout).toHaveClass("pb-12", "z-10");
 
     const appsNav = screen.getByRole("navigation", { name: /matejos applications/i });
-    const actuatorTile = within(appsNav).getByRole("button", { name: /actuator/i });
+    const actuatorTile = within(appsNav).getByRole("button", { name: /ping my desk/i });
     expect(within(actuatorTile).getByText("[5m 00s]")).toBeInTheDocument();
     expect(within(actuatorTile).queryByText("[READY]")).not.toBeInTheDocument();
 

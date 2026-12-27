@@ -1,4 +1,9 @@
-export type RoleLens = "all" | "angular" | "react" | "fullstack" | "mobile";
+export type RoleLens = "all" | "frontend" | "fullstack" | "product" | "fde" | "ai";
+
+export interface LensProofMetric {
+  readonly label: string;
+  readonly value: string;
+}
 
 export interface RoleLensMeta {
   readonly id: RoleLens;
@@ -6,6 +11,10 @@ export interface RoleLensMeta {
   readonly shortLabel: string;
   readonly projectPriority: readonly string[];
   readonly highlightTag: string;
+  readonly proofMetrics: readonly [LensProofMetric, LensProofMetric, LensProofMetric];
+  readonly featuredProjectId: string;
+  readonly featuredCtaLabel: string;
+  readonly briefHeading: string;
 }
 
 export const ROLE_LENSES: readonly RoleLensMeta[] = [
@@ -20,33 +29,36 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
       "crewsignum",
       "protaxi-pula",
     ],
-    highlightTag: "Full-Stack · Frontend Architecture · Systems",
+    highlightTag: "FE · Full-Stack · Product · FDE · AI",
+    proofMetrics: [
+      { label: "Cognism", value: "4 yrs" },
+      { label: "Render", value: "-25%" },
+      { label: "PostGIS RLS", value: "<15ms" },
+    ],
+    featuredProjectId: "cognism-architecture",
+    featuredCtaLabel: "Launch Cognism Adapter Lab",
+    briefHeading: "Senior Engineering Review",
   },
   {
-    id: "angular",
-    label: "Angular / Frontend Arch",
-    shortLabel: "Angular",
+    id: "frontend",
+    label: "Frontend Architecture",
+    shortLabel: "FE",
     projectPriority: [
       "cognism-architecture",
-      "client-portal-ai",
-      "crewsignum",
       "phone-cloud",
       "protaxi-pula",
-    ],
-    highlightTag: "4 yrs Cognism · Micro-Frontends · Signals & UI Migrations",
-  },
-  {
-    id: "react",
-    label: "React / Web Perf",
-    shortLabel: "React",
-    projectPriority: [
-      "phone-cloud",
       "mandrac-pos",
-      "protaxi-pula",
-      "excel-factorial-row",
-      "marsonia",
+      "client-portal-ai",
     ],
-    highlightTag: "React 19 · Strict TS · <200 KB gz · WCAG 2.2",
+    highlightTag: "Angular & React 19 · Signals · 2 UI Migrations",
+    proofMetrics: [
+      { label: "Migrations", value: "2 UI libs" },
+      { label: "Signals", value: "~70%" },
+      { label: "Perf", value: "7.65 KB gz" },
+    ],
+    featuredProjectId: "cognism-architecture",
+    featuredCtaLabel: "Launch Cognism Adapter Lab",
+    briefHeading: "Frontend Architecture Review",
   },
   {
     id: "fullstack",
@@ -60,29 +72,100 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
       "istria-villa-sentinel",
     ],
     highlightTag: "Node 22 · FastAPI · PostgreSQL/PostGIS · SQLite WAL",
+    proofMetrics: [
+      { label: "Runtime", value: "Node / FastAPI" },
+      { label: "PostGIS RLS", value: "<15ms" },
+      { label: "CI Suite", value: "97+ tests" },
+    ],
+    featuredProjectId: "phone-cloud",
+    featuredCtaLabel: "Inspect Bare-Metal Phone Cloud",
+    briefHeading: "Full-Stack & Systems Review",
   },
   {
-    id: "mobile",
-    label: "Mobile / Offline-First",
-    shortLabel: "Mobile",
+    id: "product",
+    label: "Product Engineering",
+    shortLabel: "Product",
     projectPriority: [
+      "cognism-architecture",
+      "protaxi-pula",
+      "client-portal-ai",
+      "phone-cloud",
+      "crewsignum",
+    ],
+    highlightTag: "End-to-End UX → API → Postgres → Sentry Replay",
+    proofMetrics: [
+      { label: "Shipped", value: "10+ features" },
+      { label: "UI Bugs", value: "-30% QA" },
+      { label: "A11y", value: "0 WCAG AA" },
+    ],
+    featuredProjectId: "cognism-architecture",
+    featuredCtaLabel: "Read Cognism Product Impact",
+    briefHeading: "Product Engineering Review",
+  },
+  {
+    id: "fde",
+    label: "Forward Deployed / Field",
+    shortLabel: "FDE",
+    projectPriority: [
+      "phone-cloud",
+      "crewsignum",
+      "mandrac-pos",
+      "client-portal-ai",
+      "istria-villa-sentinel",
+    ],
+    highlightTag: "Real-World Deployments · Offline Field · Algebra Lecturer",
+    proofMetrics: [
+      { label: "Bare-Metal", value: "Android 17" },
+      { label: "Field Sync", value: "Offline WAL" },
+      { label: "Comms", value: "Algebra Lect." },
+    ],
+    featuredProjectId: "crewsignum",
+    featuredCtaLabel: "Launch Offline Geofence Lab",
+    briefHeading: "Forward Deployed Engineering Review",
+  },
+  {
+    id: "ai",
+    label: "AI Engineering",
+    shortLabel: "AI",
+    projectPriority: [
+      "client-portal-ai",
+      "phone-cloud",
+      "cognism-architecture",
       "crewsignum",
       "istria-villa-sentinel",
-      "motolog",
-      "phone-cloud",
-      "client-portal-ai",
     ],
-    highlightTag: "React Native · Expo · expo-sqlite · Geofencing",
+    highlightTag: "Gemini Workflows · Zero-Knowledge Vault · MSc CS",
+    proofMetrics: [
+      { label: "Pipeline", value: "Gemini AI" },
+      { label: "Security", value: "0-Know Vault" },
+      { label: "Degree", value: "MSc CS" },
+    ],
+    featuredProjectId: "client-portal-ai",
+    featuredCtaLabel: "Launch WebCrypto Vault Lab",
+    briefHeading: "AI & Applied Engineering Review",
   },
 ];
 
 const LENS_SET = new Set<string>(ROLE_LENSES.map((item) => item.id));
 
+const LEGACY_LENS_ALIASES: Record<string, RoleLens> = {
+  angular: "frontend",
+  react: "frontend",
+  mobile: "fde",
+};
+
+export function normalizeRoleLens(raw: string): RoleLens {
+  const cleaned = raw.trim().toLowerCase();
+  if (LENS_SET.has(cleaned)) return cleaned as RoleLens;
+  if (cleaned in LEGACY_LENS_ALIASES) return LEGACY_LENS_ALIASES[cleaned]!;
+  return "all";
+}
+
 export function parseRoleLensFromSearch(search: string): RoleLens {
   try {
     const params = new URLSearchParams(search);
-    const raw = (params.get("lens") ?? "").trim().toLowerCase();
-    return LENS_SET.has(raw) ? (raw as RoleLens) : "all";
+    const raw = params.get("lens") ?? "";
+    return normalizeRoleLens(raw);
   } catch {
     return "all";
   }
@@ -106,7 +189,7 @@ export function sortProjectsForLens<T extends { readonly id: string }>(
 }
 
 export function buildLensUrl(lens: RoleLens): string {
-  if (typeof window === "undefined") return lens === "all" ? "/" : `/?lens=${lens}`;
+  if (typeof window === "undefined") return lens === "all" ? "/" : `/brief/${lens}`;
   const params = new URLSearchParams(window.location.search);
   if (lens === "all") {
     params.delete("lens");

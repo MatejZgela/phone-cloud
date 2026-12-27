@@ -1,4 +1,4 @@
-import { PROFILE } from "../../data/profile";
+import { BOOKING_URL, MAILTO_INTRO_URL, PROFILE } from "../../data/profile";
 import { PROJECTS } from "../../data/projects";
 import { trackEvent } from "../../lib/analytics";
 import {
@@ -155,9 +155,23 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
             <p className="hidden text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:block">
               {PROFILE.name.toUpperCase()}
             </p>
-            <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-emerald-400">
-              Pula, HR
-            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <a
+                href={BOOKING_URL || MAILTO_INTRO_URL}
+                target={BOOKING_URL ? "_blank" : undefined}
+                rel={BOOKING_URL ? "noreferrer" : undefined}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  trackEvent("external_link", "mobile-home-book");
+                }}
+                className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-wide text-emerald-300 lg:hidden"
+              >
+                {BOOKING_URL ? "Book 15m" : "Intro"}
+              </a>
+              <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-400">
+                Pula, HR
+              </span>
+            </div>
           </div>
           <p className="text-[11px] font-medium text-[var(--text-secondary)]">
             {PROFILE.role}
@@ -275,8 +289,8 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
             </span>
           </div>
           <div>
-            <p className="text-xs font-semibold text-[var(--text-primary)]">Actuator</p>
-            <p className="font-mono text-[9px] text-[var(--text-muted)]">Pop-up Camera</p>
+            <p className="text-xs font-semibold text-[var(--text-primary)]">Ping My Desk</p>
+            <p className="font-mono text-[9px] text-[var(--text-muted)]">Pop phone in Pula</p>
           </div>
         </button>
 

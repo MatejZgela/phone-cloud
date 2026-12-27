@@ -1,10 +1,13 @@
 import { Suspense, lazy, useEffect, useState } from "react";
+import { BOOKING_URL } from "../../data/profile";
 import { PROJECTS, type ProjectCaseStudy } from "../../data/projects";
 import { trackEvent } from "../../lib/analytics";
 import { ROLE_LENSES, sortProjectsForLens } from "../../lib/roleLens";
 import { useOsStore } from "../../stores/useOsStore";
 import {
   ArrowUpRightIcon,
+  CalendarIcon,
+  CameraIcon,
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
@@ -17,12 +20,16 @@ const WebCryptoChunkLab = lazy(() =>
 const RayCastingGeofenceLab = lazy(() =>
   import("../labs/RayCastingGeofenceLab").then((m) => ({ default: m.RayCastingGeofenceLab })),
 );
+const CognismArchitectureLab = lazy(() =>
+  import("../labs/CognismArchitectureLab").then((m) => ({ default: m.CognismArchitectureLab })),
+);
 
 export function CaseStudiesScreen() {
   const selectedItemId = useOsStore((s) => s.selectedItemId);
   const setSelectedItemId = useOsStore((s) => s.setSelectedItemId);
   const activeLabId = useOsStore((s) => s.activeLabId);
   const openLab = useOsStore((s) => s.openLab);
+  const openApp = useOsStore((s) => s.openApp);
   const roleLens = useOsStore((s) => s.roleLens);
   const setRoleLens = useOsStore((s) => s.setRoleLens);
 
@@ -185,6 +192,8 @@ export function CaseStudiesScreen() {
                     >
                       {project.labId === "webcrypto" ? (
                         <WebCryptoChunkLab />
+                      ) : project.labId === "cognism-adapter" ? (
+                        <CognismArchitectureLab />
                       ) : (
                         <RayCastingGeofenceLab />
                       )}
@@ -298,14 +307,31 @@ export function CaseStudiesScreen() {
                 <p className="font-mono text-[9.5px] leading-snug text-[var(--text-muted)]">
                   {project.accessNote}
                 </p>
-                <a
-                  href={`mailto:mat.zgela@gmail.com?subject=${encodeURIComponent(`Architecture walkthrough request: ${project.name}`)}`}
-                  onClick={() => trackEvent("external_link", `walkthrough-${project.id}`)}
-                  className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] text-emerald-300 transition-colors hover:border-emerald-400"
-                >
-                  <span>Request Walkthrough</span>
-                  <ArrowUpRightIcon className="h-3 w-3" />
-                </a>
+                <div className="flex flex-wrap gap-1.5">
+                  <a
+                    href={
+                      BOOKING_URL
+                        ? `${BOOKING_URL}${BOOKING_URL.includes("?") ? "&" : "?"}notes=${encodeURIComponent(`Walkthrough: ${project.name}`)}`
+                        : `mailto:mat.zgela@gmail.com?subject=${encodeURIComponent(`Architecture walkthrough request: ${project.name}`)}`
+                    }
+                    target={BOOKING_URL ? "_blank" : undefined}
+                    rel={BOOKING_URL ? "noreferrer" : undefined}
+                    onClick={() => trackEvent("external_link", `walkthrough-${project.id}`)}
+                    className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] text-emerald-300 transition-colors hover:border-emerald-400"
+                  >
+                    <CalendarIcon className="h-3 w-3" />
+                    <span>{BOOKING_URL ? "Book 15-Min Walkthrough" : "Request Walkthrough"}</span>
+                    <ArrowUpRightIcon className="h-3 w-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => openApp("actuator")}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-amber-500/35 bg-amber-500/10 px-2 py-1 font-mono text-[10px] text-amber-300 hover:border-amber-400"
+                  >
+                    <CameraIcon className="h-3 w-3" />
+                    <span>Ping Desk</span>
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>

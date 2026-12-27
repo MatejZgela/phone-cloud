@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { parseRoleLensFromSearch, type RoleLens } from "../lib/roleLens";
+import { normalizeRoleLens, parseRoleLensFromSearch, type RoleLens } from "../lib/roleLens";
 
 export type OsScreen =
   | "home"
@@ -11,6 +11,16 @@ export type OsScreen =
   | "experience"
   | "privacy";
 
+export type OsLabId = "webcrypto" | "raycasting" | "cognism-adapter" | "pr-review";
+
+export interface ActiveBriefMeta {
+  readonly code: string;
+  readonly label: string;
+  readonly roleLens: RoleLens;
+  readonly highlightProject?: string | null;
+  readonly note?: string | null;
+}
+
 export interface OsScreenMeta {
   readonly title: string;
   readonly expandable?: boolean;
@@ -21,7 +31,7 @@ export const OS_SCREEN_META: Record<OsScreen, OsScreenMeta> = {
   about: { title: "About Matej" },
   telemetry: { title: "Telemetry", expandable: true },
   architecture: { title: "Architecture", expandable: true },
-  actuator: { title: "Actuator", expandable: true },
+  actuator: { title: "Ping My Desk", expandable: true },
   projects: { title: "Case Studies", expandable: true },
   experience: { title: "Experience", expandable: true },
   privacy: { title: "Privacy & GDPR" },
@@ -60,6 +70,69 @@ export function parseOsScreenFromHash(hash: string): OsScreen {
   return parseOsLocationFromHash(hash).screen;
 }
 
+function readInjectedBriefMeta(): ActiveBriefMeta | null {
+  if (typeof document === "undefined") return null;
+  const raw = document
+    .querySelector('meta[name="phone-cloud-brief"]')
+    ?.getAttribute("content");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof parsed.code !== "string" || typeof parsed.label !== "string") {
+      return null;
+    }
+    return {
+      code: parsed.code,
+      label: parsed.label,
+      roleLens:
+        typeof parsed.roleLens === "string"
+          ? normalizeRoleLens(parsed.roleLens)
+          : "all",
+      highlightProject:
+        typeof parsed.highlightProject === "string" ? parsed.highlightProject : null,
+      note: typeof parsed.note === "string" ? parsed.note : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function parseInitialPathRoute(): {
+  screen: OsScreen;
+  itemId: string | null;
+  lens: RoleLens | null;
+} {
+  if (typeof window === "undefined") {
+    return { screen: "home", itemId: null, lens: null };
+  }
+  const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
+  const briefMatch = pathname.match(/^\/brief\/([a-z0-9_-]+)$/i);
+  if (briefMatch?.[1]) {
+    return {
+      screen: "home",
+      itemId: null,
+      lens: normalizeRoleLens(briefMatch[1]),
+    };
+  }
+  const projMatch = pathname.match(/^\/p\/([a-z0-9_-]+)$/i);
+  if (projMatch?.[1] && SAFE_ITEM_ID_RE.test(projMatch[1])) {
+    return {
+      screen: "projects",
+      itemId: projMatch[1].toLowerCase(),
+      lens: null,
+    };
+  }
+  return { screen: "home", itemId: null, lens: null };
+}
+
+function isDesktopViewport(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(min-width: 1024px)").matches
+  );
+}
+
 function buildHash(screen: OsScreen, itemId: string | null): string {
   if (screen === "home") return "";
   if (itemId && SAFE_ITEM_ID_RE.test(itemId)) {
@@ -93,16 +166,17 @@ interface OsHistoryEntry {
 interface OsState {
   currentScreen: OsScreen;
   selectedItemId: string | null;
-  activeLabId: "webcrypto" | "raycasting" | null;
+  activeLabId: OsLabId | null;
   history: OsHistoryEntry[];
   transitionDir: "forward" | "back";
   wideReaderOpen: boolean;
   wireXrayOpen: boolean;
   commandPaletteOpen: boolean;
   roleLens: RoleLens;
+  activeBrief: ActiveBriefMeta | null;
   openApp: (screen: OsScreen, options?: { itemId?: string | null; openWide?: boolean }) => void;
   setSelectedItemId: (itemId: string | null, pushHash?: boolean) => void;
-  openLab: (labId: "webcrypto" | "raycasting" | null, projectId?: string) => void;
+  openLab: (labId: OsLabId | null, projectId?: string) => void;
   goBack: () => void;
   goHome: () => void;
   setWideReaderOpen: (open: boolean) => void;
@@ -116,19 +190,30 @@ interface OsState {
   resetForTest: () => void;
 }
 
+const initialBrief = readInjectedBriefMeta();
+const initialPath = parseInitialPathRoute();
 const initialParsed =
   typeof window !== "undefined"
     ? parseOsLocationFromHash(window.location.hash)
     : { screen: "home" as OsScreen, itemId: null };
 
-const initialLens =
+const resolvedInitialScreen =
+  initialParsed.screen !== "home" ? initialParsed.screen : initialPath.screen;
+const resolvedInitialItem =
+  initialParsed.itemId ?? initialPath.itemId ?? initialBrief?.highlightProject ?? null;
+
+const searchLens =
   typeof window !== "undefined"
     ? parseRoleLensFromSearch(window.location.search)
     : "all";
+const initialLens: RoleLens =
+  searchLens !== "all"
+    ? searchLens
+    : initialPath.lens ?? initialBrief?.roleLens ?? "all";
 
 export const useOsStore = create<OsState>((set, get) => ({
-  currentScreen: initialParsed.screen,
-  selectedItemId: initialParsed.itemId,
+  currentScreen: resolvedInitialScreen,
+  selectedItemId: resolvedInitialItem,
   activeLabId: null,
   history: [],
   transitionDir: "forward",
@@ -136,6 +221,7 @@ export const useOsStore = create<OsState>((set, get) => ({
   wireXrayOpen: false,
   commandPaletteOpen: false,
   roleLens: initialLens,
+  activeBrief: initialBrief,
 
   openApp: (screen, options) => {
     const { currentScreen, selectedItemId, history } = get();
@@ -153,8 +239,17 @@ export const useOsStore = create<OsState>((set, get) => ({
       return;
     }
 
+    const autoWide =
+      options?.openWide !== undefined
+        ? options.openWide
+        : OS_SCREEN_META[screen].expandable && isDesktopViewport()
+          ? true
+          : OS_SCREEN_META[screen].expandable
+            ? get().wideReaderOpen
+            : false;
+
     if (screen === currentScreen && nextItemId === selectedItemId) {
-      if (options?.openWide) {
+      if (autoWide && !get().wideReaderOpen) {
         set({ wideReaderOpen: true });
       }
       return;
@@ -170,12 +265,7 @@ export const useOsStore = create<OsState>((set, get) => ({
           ? [...history, { screen: currentScreen, itemId: selectedItemId }].slice(-10)
           : history,
       transitionDir: "forward",
-      wideReaderOpen:
-        options?.openWide !== undefined
-          ? options.openWide
-          : OS_SCREEN_META[screen].expandable
-            ? get().wideReaderOpen
-            : false,
+      wideReaderOpen: autoWide,
     });
   },
 
@@ -192,11 +282,24 @@ export const useOsStore = create<OsState>((set, get) => ({
       set({ activeLabId: null });
       return;
     }
-    const targetProject = projectId ?? (labId === "webcrypto" ? "client-portal-ai" : "crewsignum");
-    const isDesktop =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(min-width: 1024px)").matches;
+    const isDesktop = isDesktopViewport();
+    if (labId === "pr-review") {
+      syncHash("experience", "cognism", false);
+      set({
+        currentScreen: "experience",
+        selectedItemId: "cognism",
+        activeLabId: "pr-review",
+        wideReaderOpen: isDesktop ? true : get().wideReaderOpen,
+      });
+      return;
+    }
+    const targetProject =
+      projectId ??
+      (labId === "webcrypto"
+        ? "client-portal-ai"
+        : labId === "cognism-adapter"
+          ? "cognism-architecture"
+          : "crewsignum");
     syncHash("projects", targetProject, false);
     set({
       currentScreen: "projects",
@@ -322,6 +425,7 @@ export const useOsStore = create<OsState>((set, get) => ({
       wireXrayOpen: false,
       commandPaletteOpen: false,
       roleLens: lens,
+      activeBrief: null,
     });
   },
 }));

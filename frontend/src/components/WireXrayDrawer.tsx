@@ -1,37 +1,32 @@
 import { useEffect, useState } from "react";
+import {
+  getWebVitalsSnapshot,
+  initWebVitals,
+  subscribeWebVitals,
+  type WebVitalsSnapshot,
+} from "../lib/webVitals";
 import { useOsStore } from "../stores/useOsStore";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
 import { isXrayResponse, parseJsonSafely, type XrayResponse } from "../types/api";
 import { XrayIcon } from "./Icons";
 
-interface SelfPerfStats {
-  jsTransferKb: number | null;
-  lcpMs: number | null;
-  cls: number;
+interface ParsedServerTiming {
+  dbMs: number | null;
+  totalMs: number | null;
+  raw: string;
 }
 
-function measureSelfPerf(): SelfPerfStats {
-  let jsTransferKb: number | null = null;
-  let lcpMs: number | null = null;
-  if (typeof performance !== "undefined" && typeof performance.getEntriesByType === "function") {
-    try {
-      const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
-      const jsBytes = resources
-        .filter((r) => r.name.includes("/assets/") && r.name.endsWith(".js"))
-        .reduce((sum, r) => sum + (r.transferSize || r.encodedBodySize || 0), 0);
-      if (jsBytes > 0) {
-        jsTransferKb = Number((jsBytes / 1024).toFixed(1));
-      }
-      const lcpEntries = performance.getEntriesByType("largest-contentful-paint");
-      const lastLcp = lcpEntries[lcpEntries.length - 1];
-      if (lastLcp && Number.isFinite(lastLcp.startTime)) {
-        lcpMs = Math.round(lastLcp.startTime);
-      }
-    } catch {
-      // Restricted timing API
-    }
-  }
-  return { jsTransferKb, lcpMs, cls: 0 };
+function parseServerTiming(headerValue: string | null): ParsedServerTiming | null {
+  if (!headerValue) return null;
+  const dbMatch = headerValue.match(/\bdb\s*;\s*dur=([\d.]+)/i);
+  const totalMatch = headerValue.match(/\btotal\s*;\s*dur=([\d.]+)/i);
+  const dbMs = dbMatch ? Number(dbMatch[1]) : null;
+  const totalMs = totalMatch ? Number(totalMatch[1]) : null;
+  return {
+    dbMs: dbMs !== null && Number.isFinite(dbMs) ? dbMs : null,
+    totalMs: totalMs !== null && Number.isFinite(totalMs) ? totalMs : null,
+    raw: headerValue,
+  };
 }
 
 export function WireXrayDrawer() {
@@ -47,12 +42,15 @@ export function WireXrayDrawer() {
   const [probeLoading, setProbeLoading] = useState(false);
   const [probeError, setProbeError] = useState<string | null>(null);
   const [probeRttMs, setProbeRttMs] = useState<number | null>(null);
+  const [serverTiming, setServerTiming] = useState<ParsedServerTiming | null>(null);
   const [xray, setXray] = useState<XrayResponse | null>(null);
-  const [perfStats, setPerfStats] = useState<SelfPerfStats>(() => measureSelfPerf());
+  const [perfStats, setPerfStats] = useState<WebVitalsSnapshot>(() => getWebVitalsSnapshot());
 
   useEffect(() => {
     if (!open) return;
-    setPerfStats(measureSelfPerf());
+    initWebVitals();
+    setPerfStats(getWebVitalsSnapshot());
+    const unsubscribe = subscribeWebVitals((snap) => setPerfStats(snap));
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -61,7 +59,10 @@ export function WireXrayDrawer() {
       }
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("keydown", onKey, true);
+    };
   }, [open, setOpen]);
 
   if (!open) return null;
@@ -78,6 +79,7 @@ export function WireXrayDrawer() {
         (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0,
       );
       setProbeRttMs(rtt);
+      setServerTiming(parseServerTiming(res.headers.get("server-timing")));
       if (!res.ok) {
         setProbeError(`HTTP ${res.status}`);
         return;
@@ -180,6 +182,14 @@ export function WireXrayDrawer() {
                     {xray.activeStreams} / {xray.maxStreams} · {xray.nodeVersion}
                   </span>
                 </div>
+                <div className="col-span-2">
+                  <span className="block text-[9px] text-[var(--text-muted)]">Server-Timing Header</span>
+                  <span className="text-[var(--text-secondary)]">
+                    {serverTiming
+                      ? `db=${serverTiming.dbMs ?? "—"}ms · total=${serverTiming.totalMs ?? "—"}ms`
+                      : "not reported"}
+                  </span>
+                </div>
               </div>
             ) : (
               <p className="text-[10px] text-[var(--text-muted)]">
@@ -192,7 +202,7 @@ export function WireXrayDrawer() {
 
           <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5">
             <p className="mb-1.5 text-[9.5px] uppercase tracking-wider text-[var(--text-muted)]">
-              Stream State &amp; Browser Self-Telemetry
+              Stream State &amp; Real Web Vitals (PerformanceObserver)
             </p>
             <div className="grid grid-cols-3 gap-2 text-[10px] tabular-nums">
               <div>
@@ -203,17 +213,20 @@ export function WireXrayDrawer() {
                 </span>
               </div>
               <div>
-                <span className="block text-[9px] text-[var(--text-muted)]">Initial JS</span>
+                <span className="block text-[9px] text-[var(--text-muted)]">JS / TTFB</span>
                 <span>
                   {perfStats.jsTransferKb !== null
                     ? `${perfStats.jsTransferKb} KB`
-                    : "< 200 KB"}
+                    : "—"}{" "}
+                  / {perfStats.ttfbMs !== null ? `${perfStats.ttfbMs}ms` : "—"}
                 </span>
               </div>
               <div>
-                <span className="block text-[9px] text-[var(--text-muted)]">LCP / CLS</span>
+                <span className="block text-[9px] text-[var(--text-muted)]">LCP / CLS / INP</span>
                 <span>
-                  {perfStats.lcpMs !== null ? `${perfStats.lcpMs}ms` : "—"} / {perfStats.cls.toFixed(3)}
+                  {perfStats.lcpMs !== null ? `${perfStats.lcpMs}ms` : "—"} /{" "}
+                  {perfStats.cls !== null ? perfStats.cls.toFixed(3) : "—"} /{" "}
+                  {perfStats.inpMs !== null ? `${perfStats.inpMs}ms` : "—"}
                 </span>
               </div>
             </div>

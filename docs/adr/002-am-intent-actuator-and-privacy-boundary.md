@@ -1,0 +1,21 @@
+# ADR 002: `am` Intent Actuator & Physical Privacy Boundary
+
+- **Status:** Accepted
+- **Date:** 2026
+
+## Context
+Visitors can trigger a real physical interaction on Matej's Xiaomi Mi 9T desk server (`POST /api/ping-desk`), raising its motorized front pop-up camera for 3.5 seconds while respecting home privacy, GDPR, and motor longevity.
+
+## Options Rejected
+1. **`termux-camera-photo`:** Silently writes 0-byte files on Android 17.
+2. **Shell interpolation (`exec()`):** Exposes a command-injection surface on a public endpoint.
+3. **Live webcam streaming:** Violates home privacy/bystander GDPR, saturates residential upload bandwidth, and wears the stepper motor.
+
+## Decision
+- Execute `execFile("am", ...)` with zero shell interpolation (`STILL_IMAGE_CAMERA_SECURE` front facing `1` → wait `3500ms` → `HOME`).
+- Protect the motor with an in-flight `cameraBusy` mutex, `60s` global cooldown (evaluated before per-IP rate limit), and `2 / 15m` per-IP limit.
+- Physically cover the lens and block microphone access system-wide. Provide verifiable proof via live SSE `ping_trace`, Ed25519 hash-chained zero-PII receipts (`/r/:pingId`), and optional live Telegram quick-replies.
+
+## Consequences
+- Safe public physical actuation with zero PII exposed in receipts or logs.
+- Receipts truthfully document software-signed server logs rather than claiming StrongBox hardware attestation.

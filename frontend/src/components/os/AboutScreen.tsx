@@ -6,6 +6,7 @@ import {
 } from "../../data/profile";
 import { trackEvent } from "../../lib/analytics";
 import { useOsStore } from "../../stores/useOsStore";
+import { HandoffKitMenu } from "../HandoffKitMenu";
 import {
   BriefcaseIcon,
   CalendarIcon,
@@ -98,9 +99,12 @@ export function AboutScreen() {
         aria-label="Quick contact and navigation"
         className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 space-y-2"
       >
-        <p className="font-mono text-[9.5px] uppercase tracking-wider text-[var(--text-muted)]">
-          Direct Links
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono text-[9.5px] uppercase tracking-wider text-[var(--text-muted)]">
+            Direct Links
+          </p>
+          <HandoffKitMenu compact align="right" />
+        </div>
 
         <div className="grid grid-cols-2 gap-1.5">
           {BOOKING_URL ? (

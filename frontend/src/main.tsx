@@ -13,6 +13,9 @@ import { reactErrorHandler } from "@sentry/react";
 import App from "./App";
 import "./index.css";
 import { SentryErrorBoundary } from "./components/SentryErrorBoundary";
+import { initWebVitals } from "./lib/webVitals";
+
+initWebVitals();
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

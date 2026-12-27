@@ -10,6 +10,11 @@ import { useConsentStore } from "./stores/useConsentStore";
 import { useOsStore } from "./stores/useOsStore";
 
 const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
+const ReceiptView = lazy(() =>
+  import("./components/ReceiptView").then((m) => ({
+    default: m.ReceiptView,
+  })),
+);
 const DesktopWideReader = lazy(() =>
   import("./components/DesktopWideReader").then((m) => ({
     default: m.DesktopWideReader,
@@ -32,8 +37,15 @@ function isAdminPath(): boolean {
   return pathname === "/admin";
 }
 
+function getReceiptPingIdFromPath(): string | null {
+  if (typeof window === "undefined") return null;
+  const match = window.location.pathname.match(/^\/r\/([a-z0-9_-]{6,32})\/?$/i);
+  return match?.[1] ?? null;
+}
+
 export function App() {
   const isAdminRoute = isAdminPath();
+  const receiptPingId = getReceiptPingIdFromPath();
   const syncReplayFromStoredConsent = useConsentStore(
     (s) => s.syncReplayFromStoredConsent,
   );
@@ -45,7 +57,7 @@ export function App() {
   const toggleWireXray = useOsStore((s) => s.toggleWireXray);
 
   useEffect(() => {
-    if (isAdminRoute) return;
+    if (isAdminRoute || receiptPingId) return;
     syncReplayFromStoredConsent();
     const releaseStream = acquireTelemetryStream();
 
@@ -72,7 +84,7 @@ export function App() {
       window.removeEventListener("keydown", onGlobalKeyDown);
       releaseStream();
     };
-  }, [isAdminRoute, syncFromHash, syncReplayFromStoredConsent, toggleCommandPalette, toggleWireXray]);
+  }, [isAdminRoute, receiptPingId, syncFromHash, syncReplayFromStoredConsent, toggleCommandPalette, toggleWireXray]);
 
   if (isAdminRoute) {
     return (
@@ -84,6 +96,20 @@ export function App() {
         }
       >
         <AdminDashboard />
+      </Suspense>
+    );
+  }
+
+  if (receiptPingId) {
+    return (
+      <Suspense
+        fallback={
+          <div className="h-full bg-[var(--bg-canvas)] p-8 font-mono text-xs text-[var(--text-muted)]">
+            Loading Ed25519 receipt…
+          </div>
+        }
+      >
+        <ReceiptView pingId={receiptPingId} />
       </Suspense>
     );
   }

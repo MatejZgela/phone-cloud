@@ -14,6 +14,8 @@ export function WorkstationTopBar() {
   const activeStreams = useTelemetryStore((s) => s.data?.activeStreams ?? null);
   const maxStreams = useTelemetryStore((s) => s.data?.maxStreams ?? null);
   const activePops = useTelemetryStore((s) => s.data?.activePops ?? EMPTY_POPS);
+  const powerMode = useTelemetryStore((s) => s.powerMode);
+  const upsEstimateHours = useTelemetryStore((s) => s.upsEstimateHours);
   const openApp = useOsStore((s) => s.openApp);
   const toggleWireXray = useOsStore((s) => s.toggleWireXray);
   const toggleCommandPalette = useOsStore((s) => s.toggleCommandPalette);
@@ -61,6 +63,18 @@ export function WorkstationTopBar() {
       : "";
 
   return (
+    <>
+    {powerMode === "ups" ? (
+      <div
+        role="status"
+        className="hidden lg:flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/45 bg-amber-500/15 px-4 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-amber-300"
+      >
+        <span>
+          ⚡ AC POWER LOST IN PULA · RUNNING ON 4,000mAh LI-ION UPS
+          {upsEstimateHours ? ` (~${upsEstimateHours}h EST)` : ""}
+        </span>
+      </div>
+    ) : null}
     <header className="hidden lg:flex h-[52px] shrink-0 items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-6 backdrop-blur-sm">
       <div className="min-w-0">
         <div className="flex items-center gap-2 font-mono text-xs tracking-wider">
@@ -126,5 +140,6 @@ export function WorkstationTopBar() {
         </button>
       </div>
     </header>
+    </>
   );
 }

@@ -29,7 +29,7 @@ export interface ProjectAdr {
   readonly codeDiff?: ProjectCodeDiff;
 }
 
-export type ProjectLabId = "webcrypto" | "raycasting";
+export type ProjectLabId = "webcrypto" | "raycasting" | "cognism-adapter";
 
 export interface ProjectCaseStudy {
   readonly id: string;
@@ -74,6 +74,8 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       "DevTools Profiling",
     ],
     featured: true,
+    labId: "cognism-adapter",
+    labLabel: "Launch Strangler-Fig & Render Lab",
     accessNote:
       "Proprietary enterprise codebase (sanitized architecture patterns & lessons learned — zero client code).",
     diagram: {

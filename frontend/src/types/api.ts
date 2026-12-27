@@ -18,6 +18,18 @@ export type CameraPhase =
 
 export type PingIntent = "testing" | "hiring";
 
+export type DeskStatus = "at_desk" | "coding" | "away" | "quiet";
+
+export type PowerMode = "ac" | "ups";
+
+export interface PowerTransitionEvent {
+  mode: PowerMode;
+  batteryPct: number | null;
+  powerDrawMw: number | null;
+  estHours: number | null;
+  at: string;
+}
+
 export interface PopCount {
   pop: string;
   count: number;
@@ -43,6 +55,13 @@ export interface TelemetryPayload {
   activePops?: PopCount[];
   activePingPop?: string | null;
   recentLoadHistory?: number[];
+  deskStatus?: DeskStatus;
+  powerMode?: PowerMode;
+  upsEstimateHours?: number | null;
+  currentRpm?: number;
+  peakRpm?: number;
+  peakStreams?: number;
+  peakAt?: string | null;
   mode?: "snapshot";
 }
 
@@ -51,6 +70,8 @@ export interface PingDeskRequest {
   note?: string;
   pingId?: string;
   intent?: PingIntent;
+  lens?: string;
+  briefCode?: string;
 }
 
 export type PingTraceStage =
@@ -116,6 +137,21 @@ export interface LedgerResponse {
   pubkeyFingerprint: string;
   keyStorage: string;
   entries: LedgerEntry[];
+}
+
+export interface ReceiptResponse {
+  seq: number;
+  pingId: string;
+  edgePop: string;
+  prevHash: string;
+  entryHash: string;
+  receipt: ActuationReceipt | null;
+  receiptJson: string;
+  signatureB64: string;
+  ackedAt: string | null;
+  ackSignatureB64: string | null;
+  pubkeyFingerprint: string;
+  publicJwk: JsonWebKey;
 }
 
 export interface TelemetryHistorySample {
@@ -247,6 +283,19 @@ function isOptionalNumberArray(value: unknown): value is number[] | undefined {
   return value.every((item) => isFiniteNumber(item));
 }
 
+const DESK_STATUSES = new Set<string>(["at_desk", "coding", "away", "quiet"]);
+
+export function isPowerTransitionEvent(value: unknown): value is PowerTransitionEvent {
+  if (!isRecord(value)) return false;
+  return (
+    (value.mode === "ac" || value.mode === "ups") &&
+    isNullableFiniteNumber(value.batteryPct) &&
+    isNullableFiniteNumber(value.powerDrawMw) &&
+    isNullableFiniteNumber(value.estHours) &&
+    typeof value.at === "string"
+  );
+}
+
 export function isTelemetryPayload(value: unknown): value is TelemetryPayload {
   if (!isRecord(value)) return false;
 
@@ -270,6 +319,14 @@ export function isTelemetryPayload(value: unknown): value is TelemetryPayload {
     isOptionalPopCounts(value.activePops) &&
     isOptionalNullableString(value.activePingPop) &&
     isOptionalNumberArray(value.recentLoadHistory) &&
+    (value.deskStatus === undefined ||
+      (typeof value.deskStatus === "string" && DESK_STATUSES.has(value.deskStatus))) &&
+    (value.powerMode === undefined || value.powerMode === "ac" || value.powerMode === "ups") &&
+    (value.upsEstimateHours === undefined || isNullableFiniteNumber(value.upsEstimateHours)) &&
+    isOptionalFiniteNumber(value.currentRpm) &&
+    isOptionalFiniteNumber(value.peakRpm) &&
+    isOptionalFiniteNumber(value.peakStreams) &&
+    isOptionalNullableString(value.peakAt) &&
     (value.mode === undefined || value.mode === "snapshot")
   );
 }

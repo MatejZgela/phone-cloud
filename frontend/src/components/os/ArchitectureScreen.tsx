@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ARCHITECTURE_NODES,
   ARCHITECTURE_TRADEOFFS,
   HARDWARE_HARDENING,
+  PHONE_CLOUD_REPO_URL,
 } from "../../data/profile";
+import { probeEdgeFailoverArmed } from "../../lib/failover";
 import { formatUptime } from "../../lib/format";
 import { useOsStore } from "../../stores/useOsStore";
 import { useTelemetryStore } from "../../stores/useTelemetryStore";
@@ -24,6 +26,23 @@ export function ArchitectureScreen() {
   const [openTradeoffId, setOpenTradeoffId] = useState<string>(
     ARCHITECTURE_TRADEOFFS[0]?.id ?? "battery-cap",
   );
+  const [workerArmed, setWorkerArmed] = useState<boolean | null>(
+    failoverDrill ? true : null,
+  );
+
+  useEffect(() => {
+    if (failoverDrill) {
+      setWorkerArmed(true);
+      return;
+    }
+    let active = true;
+    void probeEdgeFailoverArmed().then((armed) => {
+      if (active) setWorkerArmed(armed);
+    });
+    return () => {
+      active = false;
+    };
+  }, [failoverDrill]);
 
   const activeNodeId =
     selectedItemId && ARCHITECTURE_NODES.some((n) => n.id === selectedItemId)
@@ -175,24 +194,51 @@ export function ArchitectureScreen() {
         aria-label="Edge failover chaos drill"
         className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-2.5"
       >
-        <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-amber-300">
-          <AlertTriangleIcon className="h-3 w-3 shrink-0" />
-          <span>{failoverDrill ? "Chaos Drill Active" : "Edge Failover Chaos Drill"}</span>
+        <div className="flex items-center justify-between gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-amber-300">
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangleIcon className="h-3 w-3 shrink-0" />
+            <span>
+              {failoverDrill
+                ? "Chaos Drill Active"
+                : workerArmed === true
+                  ? "Edge Failover Chaos Drill"
+                  : "Edge Failover Worker"}
+            </span>
+          </span>
+          {!failoverDrill && workerArmed === false ? (
+            <span className="rounded border border-white/15 bg-[var(--bg-inset)] px-1.5 py-0.5 text-[8.5px] font-normal text-[var(--text-muted)]">
+              Route Pending
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 text-[10.5px] leading-snug text-[var(--text-secondary)]">
           {failoverDrill
             ? "You are viewing the real Cloudflare Worker static mirror for this tab only—the Mi 9T origin was bypassed."
-            : "Test the Cloudflare Worker static fallback for your tab only (zero impact on the Mi 9T or other visitors)."}
+            : workerArmed === false
+              ? "Worker ready in repo (edge-failover/worker.js) · Cloudflare route pending before live Chaos Drill can arm."
+              : "Test the Cloudflare Worker static fallback for your tab only (zero impact on the Mi 9T or other visitors)."}
         </p>
-        <button
-          type="button"
-          onClick={failoverDrill ? exitChaosDrill : triggerChaosDrill}
-          className="mt-2 w-full cursor-pointer rounded-md border border-amber-500/45 bg-amber-500/15 px-3 py-1.5 font-mono text-[10px] font-semibold text-amber-200 transition-colors hover:bg-amber-500/25"
-        >
-          {failoverDrill
-            ? "Reconnect to Mi 9T Origin →"
-            : "Simulate Pula Fiber Cut →"}
-        </button>
+        {failoverDrill || workerArmed === true ? (
+          <button
+            type="button"
+            onClick={failoverDrill ? exitChaosDrill : triggerChaosDrill}
+            className="mt-2 w-full cursor-pointer rounded-md border border-amber-500/45 bg-amber-500/15 px-3 py-1.5 font-mono text-[10px] font-semibold text-amber-200 transition-colors hover:bg-amber-500/25"
+          >
+            {failoverDrill
+              ? "Reconnect to Mi 9T Origin →"
+              : "Simulate Pula Fiber Cut →"}
+          </button>
+        ) : (
+          <a
+            href={`${PHONE_CLOUD_REPO_URL}/blob/master/edge-failover/worker.js`}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-1.5 font-mono text-[10px] text-[var(--text-secondary)] transition-colors hover:border-amber-500/40 hover:text-amber-200"
+          >
+            <span>Inspect edge-failover/worker.js</span>
+            <ArrowUpRightIcon className="h-3 w-3" />
+          </a>
+        )}
       </section>
 
       {/* Architecture Tradeoffs */}

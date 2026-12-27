@@ -2,11 +2,14 @@ import { create } from "zustand";
 import type {
   BootEventEntry,
   CameraPhase,
+  DeskStatus,
   PingAckEvent,
   PingQuota,
   PingTraceEvent,
   PingTraceStage,
   PingTraceStatus,
+  PowerMode,
+  PowerTransitionEvent,
   TelemetryConnectionStatus,
   TelemetryHistorySample,
   TelemetryPayload,
@@ -123,10 +126,15 @@ interface TelemetryState {
   lastWireTickPerfMs: number | null;
   tickDeltasMs: number[];
   ssePulseSeq: number;
+  deskStatus: DeskStatus | null;
+  powerMode: PowerMode;
+  upsEstimateHours: number | null;
+  powerTransition: PowerTransitionEvent | null;
   setStatus: (status: TelemetryConnectionStatus) => void;
   setFailoverMode: (failoverMode: boolean, failoverDrill?: boolean) => void;
   setReconnectAttempt: (attempt: number) => void;
   applyTelemetry: (payload: TelemetryPayload, nextStatus?: TelemetryConnectionStatus) => void;
+  applyPowerTransition: (event: PowerTransitionEvent) => void;
   recordWireFrame: (event: string, raw: string) => void;
   setHistoryData: (
     windowKey: "24h" | "7d",
@@ -215,6 +223,10 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
   lastWireTickPerfMs: null,
   tickDeltasMs: [],
   ssePulseSeq: 0,
+  deskStatus: null,
+  powerMode: "ac",
+  upsEstimateHours: null,
+  powerTransition: null,
 
   setStatus: (status) => set({ status }),
 
@@ -222,6 +234,21 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
     set({ failoverMode, failoverDrill }),
 
   setReconnectAttempt: (reconnectAttempt) => set({ reconnectAttempt }),
+
+  applyPowerTransition: (event) =>
+    set((state) => ({
+      powerMode: event.mode,
+      upsEstimateHours: event.mode === "ups" ? event.estHours : null,
+      powerTransition: event,
+      eventLog: appendLog(
+        state.eventLog,
+        event.mode === "ups" ? "UPS_ACTIVE" : "AC_RESTORED",
+        event.mode === "ups"
+          ? `AC power lost — running on 4,000mAh Li-Ion (${event.estHours ? `~${event.estHours}h` : "est"})`
+          : "AC power restored on Mi 9T",
+        event.mode === "ups" ? "warn" : "ok",
+      ),
+    })),
 
   applyTelemetry: (payload, nextStatus = "live") =>
     set((state) => {
@@ -282,6 +309,14 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
         tempHistory: nextTempHistory,
         eventLog: nextLog,
         ssePulseSeq: state.ssePulseSeq + 1,
+        deskStatus: payload.deskStatus ?? state.deskStatus,
+        powerMode: payload.powerMode ?? state.powerMode,
+        upsEstimateHours:
+          payload.powerMode === "ac"
+            ? null
+            : payload.upsEstimateHours !== undefined
+              ? payload.upsEstimateHours
+              : state.upsEstimateHours,
       };
     }),
 
@@ -513,5 +548,9 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
       lastWireTickPerfMs: null,
       tickDeltasMs: [],
       ssePulseSeq: 0,
+      deskStatus: null,
+      powerMode: "ac",
+      upsEstimateHours: null,
+      powerTransition: null,
     }),
 }));

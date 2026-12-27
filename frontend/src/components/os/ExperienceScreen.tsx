@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { EXPERIENCE } from "../../data/profile";
 import { useOsStore } from "../../stores/useOsStore";
 import { CheckIcon, ChevronDownIcon, CopyIcon } from "../Icons";
 
+const PrReviewLab = lazy(() =>
+  import("../labs/PrReviewLab").then((m) => ({ default: m.PrReviewLab })),
+);
+
 export function ExperienceScreen() {
   const selectedItemId = useOsStore((s) => s.selectedItemId);
   const setSelectedItemId = useOsStore((s) => s.setSelectedItemId);
+  const activeLabId = useOsStore((s) => s.activeLabId);
   const openApp = useOsStore((s) => s.openApp);
+  const openLab = useOsStore((s) => s.openLab);
 
   const [expandedId, setExpandedId] = useState<string | null>(() => {
     if (selectedItemId && EXPERIENCE.some((e) => e.id === selectedItemId)) {
@@ -136,15 +142,41 @@ export function ExperienceScreen() {
                     </ul>
 
                     {item.id === "cognism" ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openApp("projects", { itemId: "cognism-architecture" })
-                        }
-                        className="w-full cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
-                      >
-                        View Architecture Case Study →
-                      </button>
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openApp("projects", { itemId: "cognism-architecture" })
+                          }
+                          className="w-full cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                        >
+                          View Architecture Case Study →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openLab(activeLabId === "pr-review" ? null : "pr-review", "cognism")
+                          }
+                          className="w-full cursor-pointer rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1.5 font-mono text-[10px] text-[var(--text-secondary)] transition-colors hover:border-emerald-500/45 hover:text-emerald-300"
+                        >
+                          {activeLabId === "pr-review"
+                            ? "Close Staff PR Review Sandbox"
+                            : "Launch Staff PR Review Sandbox →"}
+                        </button>
+                        {activeLabId === "pr-review" ? (
+                          <div className="lg:hidden">
+                            <Suspense
+                              fallback={
+                                <div className="rounded border border-[var(--border-hairline)] p-2 font-mono text-[10px] text-[var(--text-muted)]">
+                                  Loading PR Review Sandbox…
+                                </div>
+                              }
+                            >
+                              <PrReviewLab />
+                            </Suspense>
+                          </div>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
                 ) : null}

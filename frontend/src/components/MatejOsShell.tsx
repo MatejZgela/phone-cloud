@@ -97,6 +97,8 @@ export function MatejOsShell() {
   const status = useTelemetryStore((s) => s.status);
   const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const batteryPct = useTelemetryStore((s) => s.data?.batteryPct ?? null);
+  const powerMode = useTelemetryStore((s) => s.powerMode);
+  const upsEstimateHours = useTelemetryStore((s) => s.upsEstimateHours);
 
   const [clock, setClock] = useState<string>(getPulaClock);
   const [scrollPct, setScrollPct] = useState(0);
@@ -223,6 +225,14 @@ export function MatejOsShell() {
 
       {/* In-Phone Heads-Up Notification Tray (Telegram replies + GDPR consent) */}
       <div className="pointer-events-none absolute inset-x-2.5 top-9 z-40 flex flex-col gap-2">
+        {powerMode === "ups" ? (
+          <div
+            role="status"
+            className="pointer-events-auto rounded-lg border border-amber-500/45 bg-amber-950/95 px-2.5 py-1.5 font-mono text-[9.5px] font-semibold text-amber-200 shadow-lg"
+          >
+            ⚡ AC LOST · 4,000mAh UPS{upsEstimateHours ? ` (~${upsEstimateHours}h)` : ""}
+          </div>
+        ) : null}
         <TelegramAckNotification />
         <ConsentBanner />
       </div>

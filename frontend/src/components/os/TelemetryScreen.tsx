@@ -76,6 +76,7 @@ export function TelemetryScreen() {
   const history24h = useTelemetryStore((s) => s.history24h);
   const history7d = useTelemetryStore((s) => s.history7d);
   const bootEvents = useTelemetryStore((s) => s.bootEvents);
+  const pingTimestamps = useTelemetryStore((s) => s.pingTimestamps);
   const setHistoryData = useTelemetryStore((s) => s.setHistoryData);
   const eventLog = useTelemetryStore((s) => s.eventLog);
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
@@ -115,6 +116,7 @@ export function TelemetryScreen() {
     };
   }, [failoverMode, setHistoryData, windowKey]);
 
+  const activeSamples = windowKey === "24h" ? history24h : history7d;
   const series: number[] =
     windowKey === "live"
       ? channel === "load"
@@ -122,7 +124,7 @@ export function TelemetryScreen() {
         : channel === "ram"
           ? ramHistory
           : tempHistory
-      : (windowKey === "24h" ? history24h : history7d)
+      : activeSamples
           .map((s) =>
             channel === "load"
               ? s.loadAvg1m
@@ -131,6 +133,45 @@ export function TelemetryScreen() {
                 : s.batteryTempC,
           )
           .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+
+  const pingMarkerXs: number[] = (() => {
+    if (windowKey === "live" || activeSamples.length < 2 || pingTimestamps.length === 0) {
+      return [];
+    }
+    const minTs = activeSamples[0]!.ts;
+    const maxTs = activeSamples[activeSamples.length - 1]!.ts;
+    const span = maxTs - minTs;
+    if (span <= 0) return [];
+    const xs: number[] = [];
+    for (const raw of pingTimestamps) {
+      const parsed = Date.parse(raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`);
+      if (!Number.isFinite(parsed) || parsed < minTs || parsed > maxTs) continue;
+      xs.push(((parsed - minTs) / span) * 280);
+    }
+    return xs.slice(0, 40);
+  })();
+
+  const thermalStats = (() => {
+    const temps = activeSamples
+      .map((s) => s.batteryTempC)
+      .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+    if (temps.length === 0) return null;
+    const min = Math.min(...temps);
+    const max = Math.max(...temps);
+    const avg = temps.reduce((a, b) => a + b, 0) / temps.length;
+    return { min: min.toFixed(1), avg: avg.toFixed(1), max: max.toFixed(1) };
+  })();
+
+  const expectedSlots = windowKey === "7d" ? 7 * 24 * 60 : 24 * 60;
+  const coveragePct =
+    windowKey !== "live" && activeSamples.length > 0
+      ? Math.min(100, Math.round((activeSamples.length / Math.min(96, expectedSlots)) * 100))
+      : null;
+
+  const bootKindCounts = bootEvents.reduce<Record<string, number>>((acc, ev) => {
+    acc[ev.kind] = (acc[ev.kind] || 0) + 1;
+    return acc;
+  }, {});
 
   const channelMeta =
     channel === "load"
@@ -274,6 +315,19 @@ export function TelemetryScreen() {
           {linePath ? (
             <>
               {areaPath ? <path d={areaPath} fill={channelMeta.stroke} fillOpacity="0.14" /> : null}
+              {pingMarkerXs.map((x, idx) => (
+                <line
+                  key={`ping-${idx}`}
+                  x1={x.toFixed(1)}
+                  y1="0"
+                  x2={x.toFixed(1)}
+                  y2="64"
+                  stroke="#f59e0b"
+                  strokeOpacity="0.55"
+                  strokeWidth="1"
+                  strokeDasharray="2 2"
+                />
+              ))}
               <path
                 d={linePath}
                 fill="none"
@@ -442,6 +496,54 @@ export function TelemetryScreen() {
               </span>
             ))}
           </div>
+        ) : null}
+      </section>
+
+      {/* 7-Day / 24h Bare-Metal SLO & Thermal Envelope */}
+      <section className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 font-mono text-[9.5px] tabular-nums">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="uppercase tracking-wider text-[var(--text-muted)]">
+            Bare-Metal SLO &amp; Surge Record
+          </span>
+          {data?.peakRpm && data.peakRpm > 0 ? (
+            <span className="rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 text-[8.5px] text-emerald-300">
+              Peak survived: {data.peakRpm} req/min
+            </span>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <div>
+            <span className="block text-[8.5px] uppercase text-[var(--text-muted)]">Thermal</span>
+            <span className="text-[var(--text-secondary)]">
+              {thermalStats ? `${thermalStats.min}/${thermalStats.avg}/${thermalStats.max}°C` : formatBatteryTemp(batteryTempC)}
+            </span>
+          </div>
+          <div className="text-center">
+            <span className="block text-[8.5px] uppercase text-[var(--text-muted)]">
+              {windowKey === "live" ? "Current RPM" : "Coverage"}
+            </span>
+            <span className="text-[var(--text-secondary)]">
+              {windowKey === "live"
+                ? data?.currentRpm ?? "—"
+                : coveragePct !== null
+                  ? `${coveragePct}%`
+                  : "—"}
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="block text-[8.5px] uppercase text-[var(--text-muted)]">Actuations</span>
+            <span className="text-amber-300">
+              {pingMarkerXs.length > 0 ? `${pingMarkerXs.length} marks` : `${data?.totalPings ?? 0} total`}
+            </span>
+          </div>
+        </div>
+        {Object.keys(bootKindCounts).length > 0 ? (
+          <p className="mt-1.5 border-t border-[var(--border-hairline)] pt-1.5 text-[8.5px] text-[var(--text-muted)]">
+            Events:{" "}
+            {Object.entries(bootKindCounts)
+              .map(([k, v]) => `${k.replace("_", " ")}=${v}`)
+              .join(" · ")}
+          </p>
         ) : null}
       </section>
 

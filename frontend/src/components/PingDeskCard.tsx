@@ -3,15 +3,18 @@ import {
   BOOKING_URL,
   DEMO_VIDEO_URL,
   PHONE_CLOUD_ACTUATOR_URL,
+  SITE_URL,
 } from "../data/profile";
 import { pingDesk } from "../lib/apiClient";
 import { trackEvent } from "../lib/analytics";
 import { formatCooldown } from "../lib/format";
+import { useOsStore } from "../stores/useOsStore";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
 import {
   DEFAULT_COOLDOWN_SEC,
   NOTE_MAX_LENGTH,
   SENDER_MAX_LENGTH,
+  type DeskStatus,
   type PingIntent,
   type PingTraceStatus,
 } from "../types/api";
@@ -21,14 +24,29 @@ import {
   CalendarIcon,
   CameraIcon,
   CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
 } from "./Icons";
 
 type FeedbackState =
   | { kind: "idle" }
-  | { kind: "success"; message: string; telegramSent?: boolean; entryHash?: string }
+  | {
+      kind: "success";
+      message: string;
+      pingId?: string;
+      telegramSent?: boolean;
+      entryHash?: string;
+    }
   | { kind: "cooldown"; message: string }
   | { kind: "ip_limited"; message: string }
   | { kind: "error"; message: string };
+
+const DESK_STATUS_META: Record<DeskStatus, { label: string; className: string }> = {
+  at_desk: { label: "At Desk in Pula", className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
+  coding: { label: "Coding · Pula", className: "border-sky-500/40 bg-sky-500/10 text-sky-300" },
+  away: { label: "Away from Desk", className: "border-amber-500/40 bg-amber-500/10 text-amber-300" },
+  quiet: { label: "Quiet Hours", className: "border-white/20 bg-white/5 text-[var(--text-muted)]" },
+};
 
 const ACK_WINDOW_MS = 90_000;
 
@@ -94,7 +112,10 @@ export function PingDeskCard() {
   const [feedback, setFeedback] = useState<FeedbackState>({ kind: "idle" });
   const [ackWindowOpen, setAckWindowOpen] = useState(false);
   const [ackTimedOut, setAckTimedOut] = useState(false);
+  const [copiedReceipt, setCopiedReceipt] = useState<"link" | "share" | null>(null);
 
+  const roleLens = useOsStore((s) => s.roleLens);
+  const activeBrief = useOsStore((s) => s.activeBrief);
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
   const ipRateLimitMessage = useTelemetryStore((s) => s.ipRateLimitMessage);
   const ipPingsLimit = useTelemetryStore((s) => s.ipPingsLimit);
@@ -102,6 +123,7 @@ export function PingDeskCard() {
   const ipRateLimitResetSec = useTelemetryStore((s) => s.ipRateLimitResetSec);
   const totalPings = useTelemetryStore((s) => s.data?.totalPings ?? null);
   const activePingPop = useTelemetryStore((s) => s.data?.activePingPop ?? null);
+  const deskStatus = useTelemetryStore((s) => s.deskStatus);
   const connectionStatus = useTelemetryStore((s) => s.status);
   const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const pingTrace = useTelemetryStore((s) => s.pingTrace);
@@ -145,7 +167,14 @@ export function PingDeskCard() {
     setFeedback({ kind: "idle" });
 
     try {
-      const result = await pingDesk({ sender, note, pingId, intent });
+      const result = await pingDesk({
+        sender,
+        note,
+        pingId,
+        intent,
+        lens: roleLens,
+        briefCode: activeBrief?.code,
+      });
 
       switch (result.kind) {
         case "success":
@@ -158,6 +187,7 @@ export function PingDeskCard() {
           setFeedback({
             kind: "success",
             message: result.message,
+            pingId: result.pingId ?? pingId,
             telegramSent: result.telegramSent,
             entryHash: result.entryHash,
           });
@@ -276,13 +306,31 @@ export function PingDeskCard() {
               id="ping-desk-heading"
               className="text-xs font-semibold tracking-tight text-[var(--text-primary)]"
             >
-              Physical Desk Actuator
+              Ping My Desk
             </h2>
+            {deskStatus ? (
+              <span
+                className={`rounded border px-1.5 py-0.5 font-mono text-[8.5px] ${DESK_STATUS_META[deskStatus].className}`}
+              >
+                {DESK_STATUS_META[deskStatus].label}
+              </span>
+            ) : null}
           </div>
           <p className="mt-1 text-[10.5px] leading-relaxed text-[var(--text-muted)]">
-            Raises the motorized front pop-up camera on my Xiaomi Mi 9T in Pula for 3.5s and sends a
-            Telegram alert. Lens covered, mic blocked.
+            Click to physically pop the camera on my 2019 Xiaomi Mi 9T in Croatia for 3.5s and alert
+            my Telegram. Lens covered, mic blocked.
           </p>
+          {DEMO_VIDEO_URL ? (
+            <a
+              href={DEMO_VIDEO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1.5 inline-flex items-center gap-1 font-mono text-[9.5px] font-semibold text-emerald-400 hover:underline"
+            >
+              <span>Watch real desk clip</span>
+              <ArrowUpRightIcon className="h-2.5 w-2.5" />
+            </a>
+          ) : null}
         </div>
 
         <div className="shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2 py-1 text-right font-mono tabular-nums">
@@ -460,9 +508,59 @@ export function PingDeskCard() {
           </ol>
 
           {feedback.kind === "success" && feedback.entryHash ? (
-            <p className="mt-2 truncate border-t border-[var(--border-hairline)] pt-1.5 text-[9px] text-emerald-400/90 tabular-nums">
-              Ed25519 receipt #{feedback.entryHash.slice(0, 14)}…
-            </p>
+            <div className="mt-2 space-y-1.5 border-t border-[var(--border-hairline)] pt-1.5">
+              <p className="truncate text-[9px] text-emerald-400/90 tabular-nums">
+                Ed25519 receipt #{feedback.entryHash.slice(0, 14)}…
+              </p>
+              {feedback.pingId ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-[9px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${SITE_URL}/r/${encodeURIComponent(feedback.pingId!)}`;
+                      void navigator.clipboard?.writeText(url).then(() => {
+                        setCopiedReceipt("link");
+                        setTimeout(() => setCopiedReceipt(null), 1800);
+                      });
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 text-emerald-300 hover:border-emerald-400"
+                  >
+                    {copiedReceipt === "link" ? (
+                      <CheckIcon className="h-2.5 w-2.5" />
+                    ) : (
+                      <CopyIcon className="h-2.5 w-2.5" />
+                    )}
+                    <span>{copiedReceipt === "link" ? "Link Copied" : "Copy Proof Link"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${SITE_URL}/r/${encodeURIComponent(feedback.pingId!)}`;
+                      const text = `I just physically popped the camera on a 2019 Xiaomi Mi 9T in Croatia! Ed25519-verified receipt: ${url}`;
+                      void navigator.clipboard?.writeText(text).then(() => {
+                        setCopiedReceipt("share");
+                        setTimeout(() => setCopiedReceipt(null), 1800);
+                      });
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-1.5 py-0.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    {copiedReceipt === "share" ? (
+                      <CheckIcon className="h-2.5 w-2.5 text-emerald-400" />
+                    ) : (
+                      <CopyIcon className="h-2.5 w-2.5" />
+                    )}
+                    <span>{copiedReceipt === "share" ? "Blurb Copied" : "Share"}</span>
+                  </button>
+                  <a
+                    href={`/r/${encodeURIComponent(feedback.pingId)}`}
+                    className="inline-flex items-center gap-0.5 text-emerald-400 underline underline-offset-2 hover:text-emerald-300"
+                  >
+                    <span>Open Receipt</span>
+                    <ArrowUpRightIcon className="h-2.5 w-2.5" />
+                  </a>
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -631,17 +729,6 @@ export function PingDeskCard() {
           </a>
           .
         </p>
-        {DEMO_VIDEO_URL ? (
-          <a
-            href={DEMO_VIDEO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1.5 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-400 hover:underline"
-          >
-            <span>Watch 15s physical motor clip</span>
-            <ArrowUpRightIcon className="h-3 w-3" />
-          </a>
-        ) : null}
       </details>
     </section>
   );

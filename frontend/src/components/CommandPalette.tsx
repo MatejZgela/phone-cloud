@@ -83,13 +83,15 @@ export function CommandPalette() {
         group: "Power",
         label: failoverDrill
           ? "Reconnect to Live Mi 9T Origin"
-          : "Simulate Pula Fiber Cut (Edge Failover Drill)",
+          : "Edge Failover Chaos Drill",
         hint: "Cloudflare",
         keywords: "failover chaos drill offline cloudflare mirror",
         run: () => {
-          window.location.href = failoverDrill
-            ? `${window.location.pathname}#architecture`
-            : `${window.location.pathname}?failover_drill=1#architecture`;
+          if (failoverDrill) {
+            window.location.href = `${window.location.pathname}#architecture`;
+          } else {
+            openApp("architecture");
+          }
         },
       },
     ];
@@ -131,6 +133,22 @@ export function CommandPalette() {
     }
 
     list.push(
+      {
+        id: "lab-cognism",
+        group: "Live Labs",
+        label: "Cognism Strangler-Fig & 48-Cell Render Lab",
+        hint: "Cognism",
+        keywords: "cognism adapter strangler fig primeng kendo ng-zorro signals profiler lab",
+        run: () => openLab("cognism-adapter", "cognism-architecture"),
+      },
+      {
+        id: "lab-pr-review",
+        group: "Live Labs",
+        label: "Staff PR Review Sandbox (3 Real Diffs)",
+        hint: "Mentoring",
+        keywords: "pr review code mentoring rxjs zustand security lab",
+        run: () => openLab("pr-review", "cognism"),
+      },
       {
         id: "lab-webcrypto",
         group: "Live Labs",
