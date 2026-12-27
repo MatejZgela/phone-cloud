@@ -112,6 +112,8 @@ jobs:
         with:
           name: frontend-dist
           path: frontend/dist
+      - name: Ensure Cloudflare Pages mirror project exists
+        run: npx --yes wrangler@4 pages project create phone-cloud-mirror --production-branch=main || true
       - name: Deploy static mirror to Cloudflare Pages
         run: npx --yes wrangler@4 pages deploy frontend/dist --project-name=phone-cloud-mirror --branch=main --commit-dirty=true
       - name: Deploy edge failover Worker
@@ -139,24 +141,35 @@ jobs:
           rm -f /tmp/cloudflared.deb
           cloudflared --version
       - name: Configure Zero-Trust SSH with pinned host key
+        env:
+          MI9T_SSH_HOST: ${{ secrets.MI9T_SSH_HOST || vars.MI9T_SSH_HOST || 'ssh.matejzgela.from.hr' }}
+          MI9T_SSH_USER: ${{ secrets.MI9T_SSH_USER || vars.MI9T_SSH_USER }}
+          MI9T_SSH_KEY: ${{ secrets.MI9T_SSH_KEY }}
+          MI9T_SSH_KNOWN_HOSTS: ${{ secrets.MI9T_SSH_KNOWN_HOSTS }}
         run: |
+          for var in MI9T_SSH_HOST MI9T_SSH_USER MI9T_SSH_KEY MI9T_SSH_KNOWN_HOSTS CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required GitHub secret/variable: $var"
+              exit 1
+            fi
+          done
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.MI9T_SSH_KEY }}" > ~/.ssh/deploy_key
+          printf '%s\n' "$MI9T_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "${{ secrets.MI9T_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "$MI9T_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
-          cat << 'EOF' > ~/.ssh/config
+          cat << EOF > ~/.ssh/config
           Host mi9t-cf
-            HostName ${{ secrets.MI9T_SSH_HOST }}
-            User ${{ secrets.MI9T_SSH_USER }}
+            HostName ${MI9T_SSH_HOST}
+            User ${MI9T_SSH_USER}
             IdentityFile ~/.ssh/deploy_key
             IdentitiesOnly yes
             StrictHostKeyChecking yes
             UserKnownHostsFile ~/.ssh/known_hosts
             ServerAliveInterval 20
             ServerAliveCountMax 3
-            ProxyCommand cloudflared access ssh --hostname %h --id "$CF_ACCESS_CLIENT_ID" --secret "$CF_ACCESS_CLIENT_SECRET"
+            ProxyCommand cloudflared access ssh --hostname %h --id "\$CF_ACCESS_CLIENT_ID" --secret "\$CF_ACCESS_CLIENT_SECRET"
           EOF
           chmod 600 ~/.ssh/config
       - name: Sync frontend/dist (preserving CV if absent in repo) and backend files
