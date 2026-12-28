@@ -13,7 +13,9 @@ Visitors can trigger a real physical interaction on Matej's Xiaomi Mi 9T desk se
 
 ## Decision
 - Execute `execFile("am", ...)` with zero shell interpolation (`STILL_IMAGE_CAMERA_SECURE` front facing `1` → wait `3500ms` → `HOME`).
-- Protect the motor with an in-flight `cameraBusy` mutex, `60s` global cooldown (evaluated before per-IP rate limit), and `2 / 15m` per-IP limit.
+- Reject non-JSON requests (`Content-Type: application/json`, `415`) and cross-origin / `Sec-Fetch-Site: cross-site` CSRF attempts (`403`) before body parsing or rate limiting.
+- Protect the motor with an in-flight `cameraBusy` mutex, `60s` global cooldown, configurable global `DAILY_PING_CAP` (default `120/day UTC`, checked before per-IP limiting), and `2 / 15m` per-IP limit keyed on IPv4 or normalized IPv6 `/64` subnets.
+- Always generate unique `pingId`s server-side (enforced by a `UNIQUE` SQLite index) so client input never enters the permanent signed ledger; any client `traceId` stays ephemeral for live SSE correlation only.
 - Physically cover the lens and block microphone access system-wide. Provide a tamper-evident actuation log via live SSE `ping_trace`, Ed25519 hash-chained zero-PII receipts (`/r/:pingId`), and optional live Telegram quick-replies.
 
 ## Consequences

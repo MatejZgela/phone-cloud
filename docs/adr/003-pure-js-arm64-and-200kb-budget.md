@@ -11,8 +11,8 @@ The production server is a 2019 Snapdragon 730 phone on residential Wi-Fi upload
 2. **Unbounded frontend bundles:** Heavy charting/animation libraries inflate initial JS transfer and degrade TTFB/LCP over residential uplink.
 
 ## Decision
-- Restrict root backend dependencies strictly to pure-JS packages (`@sentry/node`, `dotenv`, `express`, `express-rate-limit`) plus Node 22 built-ins (`node:sqlite`, `node:crypto`, `node:perf_hooks`).
-- Enforce a `< 200 KB` gzipped initial JS budget in both `.github/workflows/ci.yml` and `deploy.ps1`, keeping all heavy interactive labs (`WebCryptoChunkLab`, `RayCastingGeofenceLab`, `CognismArchitectureLab`, `PrReviewLab`), `ReceiptView`, `AdminDashboard`, and `WireXrayDrawer` strictly `React.lazy`.
+- Restrict root backend dependencies strictly to pure-JS packages (`@sentry/node`, `dotenv`, `express`, `express-rate-limit`) plus Node 22 built-ins (`node:sqlite`, `node:crypto`, `node:perf_hooks`, `node:net`).
+- Enforce a `< 200 KB` gzipped initial JS budget in both `.github/workflows/ci.yml` and `.github/workflows/deploy.yml`, keeping all heavy interactive labs (`WebCryptoChunkLab`, `RayCastingGeofenceLab`, `CognismArchitectureLab`, `PrReviewLab`), `ReceiptView`, `AdminDashboard`, and `WireXrayDrawer` strictly `React.lazy`.
 - Front `/api/telemetry/snapshot` with a 5-second Cloudflare Worker edge micro-cache so viral spikes never saturate Pula's uplink.
 
 ## Consequences
