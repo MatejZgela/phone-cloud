@@ -25,8 +25,8 @@ export type PowerMode = "ac" | "ups";
 export interface PowerTransitionEvent {
   mode: PowerMode;
   batteryPct: number | null;
-  powerDrawMw: number | null;
-  estHours: number | null;
+  powerDrawMw?: number | null;
+  estHours?: number | null;
   at: string;
 }
 
@@ -290,8 +290,8 @@ export function isPowerTransitionEvent(value: unknown): value is PowerTransition
   return (
     (value.mode === "ac" || value.mode === "ups") &&
     isNullableFiniteNumber(value.batteryPct) &&
-    isNullableFiniteNumber(value.powerDrawMw) &&
-    isNullableFiniteNumber(value.estHours) &&
+    (value.powerDrawMw === undefined || isNullableFiniteNumber(value.powerDrawMw)) &&
+    (value.estHours === undefined || isNullableFiniteNumber(value.estHours)) &&
     typeof value.at === "string"
   );
 }

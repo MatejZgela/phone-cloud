@@ -135,7 +135,7 @@ export function WireXrayDrawer() {
         </div>
       </div>
 
-      <div className="grid max-h-[55dvh] grid-cols-1 gap-3 overflow-y-auto p-4 md:grid-cols-2">
+      <div className="os-scroll-hidden grid max-h-[55dvh] grid-cols-1 gap-3 p-4 md:grid-cols-2">
         {/* Left: Echo Probe + Runtime Internals + Self-Telemetry */}
         <div className="space-y-3">
           <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5">
@@ -242,7 +242,7 @@ export function WireXrayDrawer() {
             <span>Raw Wire Buffer ({wireFrames.length}/30)</span>
             <span>event · bytes · Δt</span>
           </div>
-          <ul className="max-h-44 space-y-1.5 overflow-y-auto text-[9.5px] tabular-nums">
+          <ul className="os-scroll-hidden max-h-44 space-y-1.5 text-[9.5px] tabular-nums">
             {wireFrames.length === 0 ? (
               <li className="text-[var(--text-muted)]">Waiting for incoming frames…</li>
             ) : (

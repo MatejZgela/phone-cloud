@@ -232,7 +232,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4 py-10 sm:px-6">
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
           <div>
@@ -516,7 +516,7 @@ export default function AdminDashboard() {
               ) : null}
 
               {briefs.length > 0 ? (
-                <div className="overflow-x-auto">
+                <div className="scrollbar-none overflow-x-auto">
                   <table className="w-full text-left font-mono text-xs tabular-nums">
                     <thead className="border-b border-[var(--border-hairline)] text-[10px] uppercase text-[var(--text-muted)]">
                       <tr>

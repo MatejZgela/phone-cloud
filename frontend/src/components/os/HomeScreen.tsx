@@ -63,6 +63,7 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
 
   const status = useTelemetryStore((s) => s.status);
   const failoverMode = useTelemetryStore((s) => s.failoverMode);
+  const powerMode = useTelemetryStore((s) => s.powerMode);
   const data = useTelemetryStore((s) => s.data);
   const loadHistory = useTelemetryStore((s) => s.loadHistory);
   const cooldownDisplaySec = useTelemetryStore((s) => s.cooldownDisplaySec);
@@ -81,7 +82,9 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
     : "—";
   const uptimeText = data ? formatUptime(data.uptimeSec) : "—";
   const batteryText =
-    data && data.batteryPct !== null ? `${formatBatteryPct(data.batteryPct)} CAP` : "N/A";
+    data && data.batteryPct !== null
+      ? `${formatBatteryPct(data.batteryPct)} ${powerMode === "ups" ? "BAT" : "CAP"}`
+      : "N/A";
 
   const liveBadgeText = failoverMode
     ? "FAILOVER"
@@ -137,7 +140,7 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
         : "border-amber-500/45 bg-amber-500/15 text-amber-300 shadow-[0_0_10px_rgba(217,147,53,0.18)]";
 
   return (
-    <div className="flex h-full w-full flex-col justify-between gap-2 overflow-hidden px-3 py-2">
+    <div className="os-scroll-hidden flex h-full w-full flex-col justify-between gap-2 px-3 py-2">
       {/* Compact Engineer Identity Block (clickable -> full bio screen) */}
       <section aria-label="Engineer summary" className="shrink-0">
         <button
@@ -259,7 +262,15 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
           <span className="text-white/20">•</span>
           <span className="truncate">{uptimeText}</span>
           <span className="text-white/20">•</span>
-          <span className={data && data.batteryPct !== null ? "text-emerald-400" : "text-[var(--text-muted)]"}>
+          <span
+            className={
+              data && data.batteryPct !== null
+                ? powerMode === "ups"
+                  ? "text-amber-300"
+                  : "text-emerald-400"
+                : "text-[var(--text-muted)]"
+            }
+          >
             {batteryText}
           </span>
         </div>

@@ -1,5 +1,6 @@
 import { PROFILE } from "../data/profile";
 import { trackEvent } from "../lib/analytics";
+import { formatBatteryPct } from "../lib/format";
 import { useOsStore } from "../stores/useOsStore";
 import { useTelemetryStore } from "../stores/useTelemetryStore";
 import type { PopCount } from "../types/api";
@@ -15,7 +16,7 @@ export function WorkstationTopBar() {
   const maxStreams = useTelemetryStore((s) => s.data?.maxStreams ?? null);
   const activePops = useTelemetryStore((s) => s.data?.activePops ?? EMPTY_POPS);
   const powerMode = useTelemetryStore((s) => s.powerMode);
-  const upsEstimateHours = useTelemetryStore((s) => s.upsEstimateHours);
+  const batteryPct = useTelemetryStore((s) => s.data?.batteryPct ?? null);
   const openApp = useOsStore((s) => s.openApp);
   const toggleWireXray = useOsStore((s) => s.toggleWireXray);
   const toggleCommandPalette = useOsStore((s) => s.toggleCommandPalette);
@@ -64,14 +65,15 @@ export function WorkstationTopBar() {
 
   return (
     <>
-    {powerMode === "ups" ? (
+    {powerMode === "ups" && !failoverMode ? (
       <div
         role="status"
         className="hidden lg:flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/45 bg-amber-500/15 px-4 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-amber-300"
       >
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
         <span>
-          ⚡ AC POWER LOST IN PULA · RUNNING ON 4,000mAh LI-ION UPS
-          {upsEstimateHours ? ` (~${upsEstimateHours}h EST)` : ""}
+          AC POWER LOST IN PULA · RUNNING ON BATTERY
+          {batteryPct !== null ? ` (${formatBatteryPct(batteryPct)})` : ""}
         </span>
       </div>
     ) : null}

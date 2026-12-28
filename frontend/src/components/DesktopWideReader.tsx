@@ -50,7 +50,7 @@ export function DesktopWideReader() {
   return (
     <aside
       aria-label="Expanded reading stage"
-      className="hidden lg:flex h-[min(680px,calc(100dvh-116px))] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)]/96 shadow-2xl"
+      className="hidden lg:flex h-[clamp(540px,calc(100dvh-116px),680px)] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)]/96 shadow-2xl"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-5 py-3">
         <button
@@ -67,7 +67,7 @@ export function DesktopWideReader() {
         </span>
       </div>
 
-      <div className="os-scroll-thin flex-1 min-h-0 p-5 space-y-4">
+      <div className="os-scroll-hidden flex-1 min-h-0 p-5 space-y-4">
         {currentScreen === "projects" && activeProject ? (
           <>
             <div>

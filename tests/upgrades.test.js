@@ -198,7 +198,8 @@ describe("Hiring-Impact Upgrades (Backend + Worker)", () => {
     };
     const ups = await ctx.pollAndBroadcastTelemetry({ forceBattery: true });
     assert.equal(ups.powerMode, "ups");
-    assert.ok(ups.upsEstimateHours > 0);
+    assert.equal(ups.batteryPct, 78);
+    assert.equal(ups.upsEstimateHours, undefined);
 
     const events = ctx.db.prepare("SELECT kind FROM boot_events ORDER BY id DESC LIMIT 1").get();
     assert.equal(events.kind, "power_failover");
@@ -207,7 +208,7 @@ describe("Hiring-Impact Upgrades (Backend + Worker)", () => {
     batteryState.status = "CHARGING";
     const back = await ctx.pollAndBroadcastTelemetry({ forceBattery: true });
     assert.equal(back.powerMode, "ac");
-    assert.equal(back.upsEstimateHours, null);
+    assert.equal(back.upsEstimateHours, undefined);
   });
 
   it("manages /api/admin/briefs, injects OG tags + brief meta on /for/:code, and debounces Bot #2 radar", async () => {

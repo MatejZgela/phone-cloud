@@ -65,13 +65,13 @@ export function Mi9tChassis({ children }: Mi9tChassisProps) {
     <div
       data-testid="mi9t-chassis"
       data-actuator-phase={failoverMode ? "idle" : hardwareCameraPhase}
-      className="relative flex h-full w-full items-center justify-center px-2 pb-2 pt-3 lg:h-auto lg:w-auto lg:p-0"
+      className="relative flex flex-1 w-full items-center justify-center px-2 pb-2 pt-3 lg:flex-none lg:h-auto lg:w-auto lg:p-0"
     >
       {/* Desktop subtle blueprint PCB traces behind chassis (pulse on real SSE & pings) */}
       <svg
         viewBox="0 0 460 640"
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-14 -inset-y-6 hidden h-[calc(100%+48px)] w-[calc(100%+112px)] text-white/[0.06] lg:block"
+        className="pointer-events-none absolute -inset-y-6 hidden h-[calc(100%+48px)] text-white/[0.06] lg:block lg:-inset-x-6 lg:w-[calc(100%+48px)] xl:-inset-x-14 xl:w-[calc(100%+112px)]"
       >
         <path
           d="M24 44h16M32 36v16M420 44h16M428 36v16M24 596h16M32 588v16M420 596h16M428 588v16"
@@ -115,7 +115,7 @@ export function Mi9tChassis({ children }: Mi9tChassisProps) {
         <circle cx="436" cy="455" r="2.2" fill="none" stroke="currentColor" strokeWidth="1" />
       </svg>
 
-      <div className="relative flex h-full w-full max-w-[420px] flex-col items-center justify-center lg:h-auto lg:w-auto lg:max-w-none">
+      <div className="relative flex w-full max-w-[420px] flex-1 flex-col items-center justify-center lg:flex-none lg:h-auto lg:w-auto lg:max-w-none">
         {/* Mobile compact headroom callout so pop-up camera clears cleanly with zero clipping */}
         <div className="pointer-events-none relative z-10 flex w-full items-center justify-end gap-1.5 pb-8 pr-3 font-mono text-[8.5px] uppercase tracking-[0.12em] text-[var(--text-muted)] lg:hidden">
           <span className="h-[1px] w-5 bg-white/20" />
@@ -143,7 +143,7 @@ export function Mi9tChassis({ children }: Mi9tChassisProps) {
         </div>
 
         {/* Physical Phone Body (Preserved on both Mobile & Desktop) */}
-        <div className="relative flex-1 min-h-0 w-full lg:h-[min(680px,calc(100dvh-156px))] lg:w-[min(362px,max(316px,calc((100dvh-156px)*0.52)))] lg:flex-none">
+        <div className="relative h-[max(540px,calc(100dvh-68px))] w-full lg:h-[clamp(560px,calc(100dvh-156px),680px)] lg:w-[clamp(320px,calc((100dvh-156px)*0.52),362px)] lg:flex-none">
           {/* Motorized Pop-Up Camera Module (percentage offsets prevent clipping on mobile & desktop) */}
           <div
             aria-hidden="true"

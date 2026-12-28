@@ -63,7 +63,7 @@ export function PrivacyModal() {
           </button>
         </div>
 
-        <div className="my-4 space-y-3 overflow-y-auto pr-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+        <div className="os-scroll-hidden my-4 space-y-3 pr-1 text-xs leading-relaxed text-[var(--text-secondary)]">
           <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3">
             <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
               <span className="shrink-0 text-[var(--text-muted)]">Status</span>

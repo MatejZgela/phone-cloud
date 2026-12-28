@@ -69,6 +69,7 @@ function logToneClass(tone: TelemetryLogTone): string {
 export function TelemetryScreen() {
   const status = useTelemetryStore((s) => s.status);
   const failoverMode = useTelemetryStore((s) => s.failoverMode);
+  const powerMode = useTelemetryStore((s) => s.powerMode);
   const data = useTelemetryStore((s) => s.data);
   const loadHistory = useTelemetryStore((s) => s.loadHistory);
   const ramHistory = useTelemetryStore((s) => s.ramHistory);
@@ -396,7 +397,7 @@ export function TelemetryScreen() {
                 cy="30"
                 r={radius}
                 fill="none"
-                stroke="#10b981"
+                stroke={powerMode === "ups" ? "#f59e0b" : "#10b981"}
                 strokeWidth="4.5"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -409,8 +410,12 @@ export function TelemetryScreen() {
           </div>
           <div className="min-w-0 font-mono">
             <p className="text-[9.5px] uppercase text-[var(--text-muted)]">Battery</p>
-            <p className="truncate text-[10px] font-semibold text-emerald-400">
-              Cap Policy 80%
+            <p
+              className={`truncate text-[10px] font-semibold ${
+                powerMode === "ups" ? "text-amber-400" : "text-emerald-400"
+              }`}
+            >
+              {powerMode === "ups" ? "AC Lost · Battery" : "Cap Policy 80%"}
             </p>
             <p className="truncate text-[9.5px] text-[var(--text-secondary)]">
               {formatBatteryStatus(batteryStatus)}

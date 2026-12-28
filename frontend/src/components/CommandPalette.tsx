@@ -290,7 +290,7 @@ export function CommandPalette() {
         <ul
           id="command-palette-listbox"
           role="listbox"
-          className="max-h-72 overflow-y-auto p-1.5"
+          className="os-scroll-hidden max-h-72 p-1.5"
         >
           {filtered.length === 0 ? (
             <li className="px-3 py-4 text-center font-mono text-[11px] text-[var(--text-muted)]">

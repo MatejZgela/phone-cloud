@@ -89,6 +89,7 @@ export function MatejOsShell() {
   const wideReaderOpen = useOsStore((s) => s.wideReaderOpen);
   const goBack = useOsStore((s) => s.goBack);
   const goHome = useOsStore((s) => s.goHome);
+  const openApp = useOsStore((s) => s.openApp);
   const toggleWideReader = useOsStore((s) => s.toggleWideReader);
   const toggleCommandPalette = useOsStore((s) => s.toggleCommandPalette);
   const privacyModalOpen = useConsentStore((s) => s.privacyModalOpen);
@@ -98,7 +99,6 @@ export function MatejOsShell() {
   const failoverMode = useTelemetryStore((s) => s.failoverMode);
   const batteryPct = useTelemetryStore((s) => s.data?.batteryPct ?? null);
   const powerMode = useTelemetryStore((s) => s.powerMode);
-  const upsEstimateHours = useTelemetryStore((s) => s.upsEstimateHours);
 
   const [clock, setClock] = useState<string>(getPulaClock);
   const [scrollPct, setScrollPct] = useState(0);
@@ -202,13 +202,32 @@ export function MatejOsShell() {
             <span className={`h-1.5 w-1.5 rounded-full ${sseBadge.dotClass}`} />
             <span className={`font-semibold ${sseBadge.textClass}`}>{sseBadge.label}</span>
           </span>
-          <span
-            className={
-              batteryPct !== null ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]"
-            }
-          >
-            {batteryPct !== null ? `${formatBatteryPct(batteryPct)} [CAP]` : "N/A"}
-          </span>
+          {powerMode === "ups" && !failoverMode ? (
+            <button
+              type="button"
+              onClick={() => openApp("telemetry")}
+              title="AC power lost in Pula — running on battery"
+              aria-label={
+                batteryPct !== null
+                  ? `AC power lost, running on battery at ${formatBatteryPct(batteryPct)}. Open Telemetry.`
+                  : "AC power lost, running on battery. Open Telemetry."
+              }
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-300 transition-colors hover:bg-amber-500/25"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+              <span>
+                {batteryPct !== null ? `ON BAT ${formatBatteryPct(batteryPct)}` : "ON BAT"}
+              </span>
+            </button>
+          ) : (
+            <span
+              className={
+                batteryPct !== null ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]"
+              }
+            >
+              {batteryPct !== null ? `${formatBatteryPct(batteryPct)} [CAP]` : "N/A"}
+            </span>
+          )}
           <button
             type="button"
             onClick={toggleCommandPalette}
@@ -225,14 +244,6 @@ export function MatejOsShell() {
 
       {/* In-Phone Heads-Up Notification Tray (Telegram replies + GDPR consent) */}
       <div className="pointer-events-none absolute inset-x-2.5 top-9 z-40 flex flex-col gap-2">
-        {powerMode === "ups" ? (
-          <div
-            role="status"
-            className="pointer-events-auto rounded-lg border border-amber-500/45 bg-amber-950/95 px-2.5 py-1.5 font-mono text-[9.5px] font-semibold text-amber-200 shadow-lg"
-          >
-            ⚡ AC LOST · 4,000mAh UPS{upsEstimateHours ? ` (~${upsEstimateHours}h)` : ""}
-          </div>
-        ) : null}
         <TelegramAckNotification />
         <ConsentBanner />
       </div>

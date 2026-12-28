@@ -8,7 +8,7 @@
 Live portfolio and hardware telemetry lab for **Matej Žgela** (Senior Frontend, Full-Stack, Product, Forward Deployed & AI Engineer · Pula, Croatia), served over HTTPS from an unrooted 2019 Xiaomi Mi 9T behind a Cloudflare Zero Trust Tunnel.
 
 - **Live site:** https://matejzgela.from.hr/
-- **Hiring?** Pop my physical desk camera, try the interactive engineering labs, or email `mat.zgela@gmail.com`.
+- **Hiring?** Pop my physical desk camera, explore the interactive engineering labs, or email `mat.zgela@gmail.com`.
 - **LLM summary:** https://matejzgela.from.hr/llms.txt
 - **Edge failover Worker:** [`edge-failover/README.md`](./edge-failover/README.md)
 - **ADRs:** [`docs/adr/`](./docs/adr/)
@@ -20,32 +20,19 @@ Live portfolio and hardware telemetry lab for **Matej Žgela** (Senior Frontend,
 curl https://matejzgela.from.hr
 
 # Verify the Ed25519 hash-chained hardware ledger in Node 22 (zero deps)
-curl -s https://matejzgela.from.hr/api/ledger/recent | head -c 400
+node -e "import('node:crypto').then(async ({verify,createPublicKey,createHash})=>{const b='https://matejzgela.from.hr';const [j,l]=await Promise.all([fetch(b+'/.well-known/phone-cloud-pubkey.jwk').then(r=>r.json()),fetch(b+'/api/ledger/recent').then(r=>r.json())]);const k=createPublicKey({key:j,format:'jwk'});const e=l.entries||[];for(let i=0;i<e.length;i++){const x=e[i],p=e[i+1];const h=createHash('sha256').update(x.receiptJson).digest('hex');if(h!==x.entryHash)throw new Error('Hash mismatch #'+x.seq);if(p&&x.prevHash!==p.entryHash)throw new Error('Chain break #'+x.seq);if(!verify(null,Buffer.from(x.receiptJson),k,Buffer.from(x.signatureB64,'base64')))throw new Error('Bad sig #'+x.seq)}console.log('OK ('+e.length+'/'+e.length+' Ed25519 signatures + hash chain verified)')})"
 ```
 
-## Architecture (Modular Pure-JS Backend)
+## MatejOS Interface & Features
 
-```text
-Browser / Recruiter / curl
-        │ HTTPS (zero open router ports)
-        ▼
-Cloudflare Edge Worker (edge-failover/worker.js)
-        │ X-Edge-Failover-Armed: true + 5s micro-cache /api/telemetry/snapshot
-        ▼
-Cloudflare Zero Trust Tunnel (--protocol http2)
-        │ unbuffered SSE + geo headers + CF-Connecting-IP
-        ▼
-Xiaomi Mi 9T (Android 17 custom ROM · Termux · runit)
-        ├── server.js (composition root, 127.0.0.1:3000, --import ./instrument.js)
-        │     ├── src/telemetry-broker.js  # Shared 2.5s SSE, 60s RPM surge ring, 7d samples
-        │     ├── src/hardware-actuator.js # execFile("am") pop-up motor + 4,000mAh Li-Ion UPS
-        │     ├── src/telegram-bot.js      # Bot #1 pings & /desk|/quiet · Bot #2 digest/radar
-        │     ├── src/analytics.js         # Daily-salted SHA-256 Tier 1 · opt-in Tier 2
-        │     ├── src/db.js                # node:sqlite (WAL), Ed25519 keys, hiring_briefs
-        │     ├── src/meta-renderer.js     # Dynamic OG tags, SVG badges, curl ANSI card
-        │     └── src/utils.js             # Sanitization, timing-safe auth, canonical JSON
-        └── ./public (React 19 + strict TS + Vite SPA, <200 KB gz initial JS)
-```
+A dual-pane desktop workstation paired with a virtual Xiaomi Mi 9T smartphone (`frontend/` — React 19, strict TypeScript, Vite, Tailwind CSS v4, Zustand, `@sentry/react`):
+
+- **Workstation Chrome:** `WorkstationTopBar` (live SSE/PoP readout, truthful AC-loss battery banner, `⌘K` Command Palette, Wire X-Ray toggle), `LeftHudPanel` (role-tailored impact metrics, quick actions, `HandoffKitMenu`), lazy-loaded `DesktopWideReader` for expanded case study / ADR / lab reading, and `PrintDossier` for clean print/PDF output.
+- **Role Lens Switcher:** Instant reordering and tailored metrics across 6 hiring lenses (`all`, `frontend`, `fullstack`, `product`, `fde`, `ai`), also deep-linkable via `/brief/:lens` and custom `/for/:code` hiring briefs.
+- **8 MatejOS Apps (`MatejOsShell`):** `Home`, `About`, `Telemetry` (live/24h/7d load, RAM, and temperature oscilloscope + boot/power event ledger), `Actuator` (Ping My Desk + live SSE trace + signed ledger), `Architecture` (4-node interactive pipeline, 6 tradeoffs, live Edge Failover Chaos Drill), `Case Studies` (10 projects: 5 flagship + 5 additional, with architecture diagrams and ADRs), `Experience`, and `Privacy` (GDPR status & instant withdrawal).
+- **Keyboard & Inspector Tools:** `CommandPalette` (`Ctrl/Cmd+K`) and lazy-loaded `WireXrayDrawer` (`Ctrl/Cmd+Shift+X` or chassis power button).
+- **Shareable Receipts & Private Admin:** Zero-PII Ed25519 receipts at `/r/:pingId` (in-browser WebCrypto verification + downloadable PNG card) and a lazy-loaded, Bearer-protected `/admin` console for analytics, digest dispatch, and hiring-brief management.
+- **Zoom-Friendly, Scrollbar-Free Layout:** Viewport-safe scrolling with hidden scrollbars so desktop zoom and mobile pinch-zoom remain navigable without clipping, and an inline status-bar battery pill on mobile when running off AC power (zero floating overlay).
 
 ## Interactive Engineering Labs (Lazy-Loaded, 0 KB Initial JS)
 
@@ -56,43 +43,82 @@ Xiaomi Mi 9T (Android 17 custom ROM · Termux · runit)
 - **Ed25519 Receipt Verifier & 1-Byte Tamper Demo** (`SignedLedgerPanel.tsx`, `/r/:pingId`) — shareable zero-PII actuation receipts verified live via WebCrypto + Node 22 CLI one-liner.
 - **Edge-to-Silicon Wire X-Ray** (`WireXrayDrawer.tsx`, `Ctrl+Shift+X`) — live `/api/xray` echo probe, `Server-Timing`, buffered Web Vitals (`PerformanceObserver`), and raw 30-frame SSE ring.
 
+## Architecture (Modular Pure-JS Backend)
+
+```text
+Browser / Recruiter / curl
+        │ HTTPS (zero open router ports)
+        ▼
+Cloudflare Edge Worker (edge-failover/worker.js)
+        │ 5s micro-cache /api/telemetry/snapshot + ?failover_drill=1 Chaos Drill
+        │ static failover → Cloudflare Pages mirror (phone-cloud-mirror.pages.dev)
+        ▼
+Cloudflare Zero Trust Tunnel (--protocol http2)
+        │ unbuffered SSE + geo headers + CF-Connecting-IP
+        ▼
+Xiaomi Mi 9T (Android 17 custom ROM · Termux · runit)
+        ├── server.js (composition root, 127.0.0.1:3000, --import ./instrument.js)
+        │     ├── src/telemetry-broker.js  # Shared 2.5s SSE, 60s RPM surge ring, 7d samples, AC/battery power transitions
+        │     ├── src/hardware-actuator.js # execFile("am") pop-up motor + termux-battery-status + plugged-state detection
+        │     ├── src/telegram-bot.js      # 3-bot integration:
+        │     │                            #   Bot #1: desk pings, inline acks, /desk|/coding|/away|/quiet
+        │     │                            #   Bot #2: scheduled daily analytics digest & /for/:code brief radar
+        │     │                            #   Bot #3: HMAC-verified Cal.com booking webhook alerts
+        │     ├── src/analytics.js         # Daily-salted SHA-256 Tier 1 · opt-in Tier 2
+        │     ├── src/db.js                # node:sqlite (WAL), Ed25519 keys, hiring_briefs, bookings
+        │     ├── src/meta-renderer.js     # Dynamic OG tags, SVG badges, curl ANSI card
+        │     └── src/utils.js             # Sanitization, timing-safe auth, canonical JSON
+        └── ./public (React 19 + strict TS + Vite SPA, <200 KB gz initial JS)
+```
+
 ## Key API Endpoints
 
 | Endpoint | Purpose |
 | :--- | :--- |
 | `GET /api/telemetry` | Shared 2.5s SSE stream (`message`, `ping_trace`, `ping_ack`, `ping_quota`, `power_transition`) |
 | `GET /api/telemetry/snapshot` | Viral-spike snapshot fallback (5s edge micro-cache) |
-| `GET /api/telemetry/history?window=24h\|7d` | Persisted metrics, `bootEvents`, and actuation `pingTimestamps` |
+| `GET /api/telemetry/history?window=24h\|7d` | Persisted metrics, `bootEvents` (including `power_failover` / `power_restored`), and actuation `pingTimestamps` |
 | `GET /api/xray` | Safe echo probe (DB latency, event-loop p50/p99, V8 heap, `Server-Timing`) |
+| `GET /api/ping-status` | Current per-IP quota and global motor cooldown status |
+| `POST /api/ping-desk` | Protected camera actuator (60s global cooldown → `2/15m` per-IP limit) |
 | `GET /api/ledger/recent` & `GET /api/receipt/:pingId` | Zero-PII Ed25519 hash-chained hardware receipts |
+| `GET /.well-known/phone-cloud-pubkey.jwk` | Public Ed25519 JWK used by browsers and the Node 22 CLI verifier |
 | `GET /api/badge/:kind.svg` | Live SVG telemetry badges (`status`, `pings`, `uptime`, `peak`) |
 | `GET /for/:code`, `/brief/:lens`, `/p/:slug`, `/r/:pingId` | Crawler-visible deep links with dynamic live `og:*` metadata |
-| `POST /api/ping-desk` | Protected camera actuator (60s global cooldown → `2/15m` per-IP limit) |
+| `POST /api/consent` & `POST /api/event` | Opt-in Tier 2 cookie consent gate and allowlisted interaction beacons |
+| `GET /admin` & `GET /api/admin/stats` | Private Bearer-protected admin console and analytics (`Cache-Control: no-store`) |
+| `POST /api/admin/send-digest` | On-demand analytics digest dispatch via Telegram Bot #2 |
+| `GET\|POST\|DELETE /api/admin/briefs` | Manage expiring `/for/:code` hiring briefs and funnel counts |
+| `POST /api/webhooks/cal` | HMAC-SHA256 verified Cal.com booking webhook routed to Telegram Bot #3 |
 
 ## Security & Privacy Model
 
 - **Loopback-only ingress:** Express binds strictly to `127.0.0.1:${PORT || 3000}` behind Cloudflare Tunnel.
 - **No-shell hardware actuator:** `execFile("am", ...)` with zero shell interpolation. Global cooldown runs before per-IP rate limiting.
+- **Truthful telemetry:** Power-loss alerts report actual `termux-battery-status` plug state and percentage only — no guessed runtime estimates.
 - **Strict GDPR hygiene:** Front lens covered, mic blocked system-wide, zero raw IPs stored (daily-salted SHA-256), Tier 2 cookies & Sentry Replay strictly opt-in, zero visitor PII in public receipts or hiring briefs, 90-day retention pruning.
+- **Admin & webhook auth:** Constant-time SHA-256 `timingSafeEqual` verification for `Authorization: Bearer <ADMIN_TOKEN>` and `X-Cal-Signature-256`, failing closed (`503`) when secrets are unset.
+
+## CI/CD & Production Operations
+
+- **Pull Request CI (`.github/workflows/ci.yml`):** Runs backend checks/tests, frontend `tsc`, ESLint, Vitest, production build, and enforces the `< 200 KB` gzipped initial JS budget on Node 22.
+- **Zero-Trust CD (`.github/workflows/deploy.yml`):** On push to `master`/`main` (or manual `workflow_dispatch`), runs all automated tests (backend + Worker + frontend), enforces the bundle budget, deletes sourcemaps from `dist/`, deploys the static mirror to Cloudflare Pages (`phone-cloud-mirror`), deploys `edge-failover/worker.js`, deploys the origin to the Mi 9T over Cloudflare Access SSH with a pinned host key, restarts `portfolio-api` under `runit`, and runs zero-trigger live probes on `matejzgela.from.hr`.
 
 ## Local Development & Verification
 
-Copy `.env.example` to `.env` before running locally (do not commit `.env` or `pings.db`).
+Copy `.env.example` to `.env` (repo root) and `frontend/.env.example` to `frontend/.env.local` before running locally (do not commit `.env`, `frontend/.env.local`, or `pings.db`).
 
 ```bash
-# Backend checks & tests (repo root)
+# Backend + Edge Failover Worker checks & tests (repo root: 39 tests across server, upgrades, worker)
 npm ci
 npm run check
 npm test
 
-# Edge Failover Worker tests
-node --test edge-failover/*.test.js
-
-# Frontend checks, tests, and production build
+# Frontend checks, tests, and production build (8 suites)
 cd frontend
 npm ci
 npx tsc -b --noEmit
 npm run lint
-npm test
+CI=true npm test          # Windows PowerShell: $env:CI='true'; npm test
 npm run build
 ```

@@ -90,7 +90,7 @@ export function App() {
     return (
       <Suspense
         fallback={
-          <div className="h-full bg-[var(--bg-canvas)] p-8 font-mono text-xs text-[var(--text-muted)]">
+          <div className="min-h-dvh bg-[var(--bg-canvas)] p-8 font-mono text-xs text-[var(--text-muted)]">
             Loading admin console…
           </div>
         }
@@ -104,7 +104,7 @@ export function App() {
     return (
       <Suspense
         fallback={
-          <div className="h-full bg-[var(--bg-canvas)] p-8 font-mono text-xs text-[var(--text-muted)]">
+          <div className="min-h-dvh bg-[var(--bg-canvas)] p-8 font-mono text-xs text-[var(--text-muted)]">
             Loading Ed25519 receipt…
           </div>
         }
@@ -116,11 +116,11 @@ export function App() {
 
   return (
     <>
-      <div className="bg-blueprint-grid flex h-full w-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)] print:hidden">
+      <div className="bg-blueprint-grid flex min-h-dvh w-full flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] print:hidden">
         <WorkstationTopBar />
 
         <main
-          className={`flex-1 min-h-0 w-full overflow-hidden lg:grid lg:items-center lg:justify-center lg:gap-12 lg:px-10 ${
+          className={`flex flex-1 w-full flex-col lg:grid lg:items-center lg:justify-center lg:gap-12 lg:px-10 lg:py-4 ${
             wideReaderOpen
               ? "lg:grid-cols-[minmax(480px,620px)_auto]"
               : "lg:grid-cols-[minmax(360px,460px)_auto]"

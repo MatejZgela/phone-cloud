@@ -154,32 +154,3 @@ export function classifyPluggedState(battery) {
   }
   return null;
 }
-
-export function estimateUpsMetrics(battery) {
-  const pct =
-    typeof battery?.percentage === "number" && Number.isFinite(battery.percentage)
-      ? Math.max(0, Math.min(100, battery.percentage))
-      : null;
-  const absCurrentUa =
-    typeof battery?.currentUa === "number" &&
-    Number.isFinite(battery.currentUa) &&
-    Math.abs(battery.currentUa) > 10_000
-      ? Math.abs(battery.currentUa)
-      : null;
-
-  const nominalVoltageV = 3.85;
-  const nominalCapacityMwh = 4000 * nominalVoltageV; // 15,400 mWh Xiaomi Mi 9T cell
-  const powerDrawMw = absCurrentUa
-    ? Math.round((absCurrentUa / 1000) * nominalVoltageV)
-    : null;
-  const remainingMwh = pct !== null ? (pct / 100) * nominalCapacityMwh : null;
-
-  let estHours = null;
-  if (remainingMwh !== null && powerDrawMw !== null && powerDrawMw > 200) {
-    estHours = Number(Math.max(0.5, Math.min(48, remainingMwh / powerDrawMw)).toFixed(1));
-  } else if (pct !== null) {
-    // Fallback conservative estimate (~1.0W idle Linux/Termux server draw)
-    estHours = Number(Math.max(0.5, Math.min(24, (remainingMwh / 1000) * 0.9)).toFixed(1));
-  }
-  return { batteryPct: pct, powerDrawMw, estHours };
-}

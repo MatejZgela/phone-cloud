@@ -181,7 +181,7 @@ export function ReceiptView({ pingId }: ReceiptViewProps) {
   }
 
   return (
-    <div className="bg-blueprint-grid flex min-h-full w-full items-center justify-center bg-[var(--bg-canvas)] px-4 py-10 text-[var(--text-primary)]">
+    <div className="bg-blueprint-grid flex min-h-dvh w-full items-center justify-center bg-[var(--bg-canvas)] px-4 py-10 text-[var(--text-primary)]">
       <article className="w-full max-w-2xl rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)]/96 p-6 shadow-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
           <a

@@ -1,6 +1,6 @@
 import os from "node:os";
 import { getNodeRecord, setNodeRecord } from "./db.js";
-import { classifyPluggedState, estimateUpsMetrics } from "./hardware-actuator.js";
+import { classifyPluggedState } from "./hardware-actuator.js";
 
 export function downsampleSeries(rows, maxPoints = 96) {
   if (!Array.isArray(rows) || rows.length <= maxPoints) return rows;
@@ -63,7 +63,6 @@ export function createTelemetryBroker({
 
   let lastKnownPlugged = null;
   let powerMode = "ac";
-  let upsEstimateHours = null;
 
   const storedPeak = getNodeRecord(db, "peak_surge", {
     peakRpm: 0,
@@ -200,7 +199,6 @@ export function createTelemetryBroker({
       recentLoadHistory: [...recentLoadRing],
       deskStatus,
       powerMode,
-      upsEstimateHours,
       currentRpm: getCurrentRpm(),
       peakRpm: peakSurge.peakRpm,
       peakStreams: peakSurge.peakStreams,
@@ -211,28 +209,25 @@ export function createTelemetryBroker({
   function checkPowerTransition(battery) {
     const nextPlugged = classifyPluggedState(battery);
     if (nextPlugged === null) return;
+    const batteryPct =
+      typeof battery?.percentage === "number" && Number.isFinite(battery.percentage)
+        ? Math.max(0, Math.min(100, battery.percentage))
+        : null;
     if (lastKnownPlugged === null) {
       lastKnownPlugged = nextPlugged;
       if (nextPlugged === "unplugged") {
-        const metrics = estimateUpsMetrics(battery);
         powerMode = "ups";
-        upsEstimateHours = metrics.estHours;
       }
       return;
     }
     if (lastKnownPlugged === nextPlugged) {
-      if (nextPlugged === "unplugged") {
-        upsEstimateHours = estimateUpsMetrics(battery).estHours;
-      }
       return;
     }
 
     lastKnownPlugged = nextPlugged;
     const at = new Date().toISOString();
     if (nextPlugged === "unplugged") {
-      const metrics = estimateUpsMetrics(battery);
       powerMode = "ups";
-      upsEstimateHours = metrics.estHours;
       try {
         db.prepare(
           "INSERT INTO boot_events (os_uptime_sec, release, kind) VALUES (?, ?, ?)",
@@ -243,14 +238,11 @@ export function createTelemetryBroker({
       historyCache = { "24h": null, "7d": null };
       broadcastSseEvent("power_transition", {
         mode: "ups",
-        batteryPct: metrics.batteryPct,
-        powerDrawMw: metrics.powerDrawMw,
-        estHours: metrics.estHours,
+        batteryPct,
         at,
       });
     } else {
       powerMode = "ac";
-      upsEstimateHours = null;
       try {
         db.prepare(
           "INSERT INTO boot_events (os_uptime_sec, release, kind) VALUES (?, ?, ?)",
@@ -261,10 +253,7 @@ export function createTelemetryBroker({
       historyCache = { "24h": null, "7d": null };
       broadcastSseEvent("power_transition", {
         mode: "ac",
-        batteryPct:
-          typeof battery?.percentage === "number" ? battery.percentage : null,
-        powerDrawMw: null,
-        estHours: null,
+        batteryPct,
         at,
       });
     }

@@ -22,16 +22,36 @@
 }
 
 html,
-body,
-#root {
-  overflow: hidden;
-  height: 100dvh;
-  width: 100vw;
+body {
+  min-height: 100dvh;
+  width: 100%;
   margin: 0;
   padding: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   color: var(--text-primary);
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+}
+
+#root {
+  min-height: 100dvh;
+  width: 100%;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 .bg-blueprint-grid {

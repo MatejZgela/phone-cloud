@@ -392,4 +392,45 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
       ).not.toBeInTheDocument();
     });
   });
+
+  it("shows truthful, non-overlapping battery status on AC loss without lightning icon or guessed hours", async () => {
+    useTelemetryStore.getState().applyTelemetry({
+      device: "Xiaomi Mi 9T (Snapdragon 730)",
+      uptimeSec: 3680,
+      loadAvg1m: 0.32,
+      memUsedPct: 29,
+      memTotalGb: 5.5,
+      batteryPct: 78,
+      batteryTempC: 32.5,
+      batteryStatus: "DISCHARGING",
+      totalPings: 14,
+      cooldownRemainingSec: 0,
+      cameraBusy: false,
+      cameraPhase: "idle",
+      powerMode: "ups",
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    const topStatus = screen.getByRole("status");
+    expect(topStatus).toHaveTextContent("AC POWER LOST IN PULA · RUNNING ON BATTERY (78%)");
+    expect(topStatus.textContent).not.toContain("⚡");
+    expect(topStatus.textContent).not.toMatch(/\bEST\b|\d+\.\d+h/i);
+
+    const shell = screen.getByTestId("matej-os-shell");
+    expect(within(shell).queryByText(/AC LOST/i)).not.toBeInTheDocument();
+    expect(within(shell).queryByText(/⚡/)).not.toBeInTheDocument();
+    expect(within(shell).getByText("78% BAT")).toBeInTheDocument();
+
+    const onBatBtn = within(shell).getByRole("button", {
+      name: /ac power lost, running on battery at 78%/i,
+    });
+    expect(onBatBtn).toHaveTextContent("ON BAT 78%");
+
+    await user.click(onBatBtn);
+    expect(shell).toHaveAttribute("data-screen", "telemetry");
+    expect(await within(shell).findByText("AC Lost · Battery")).toBeInTheDocument();
+    expect(within(shell).queryByText("Cap Policy 80%")).not.toBeInTheDocument();
+  });
 });
