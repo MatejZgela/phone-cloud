@@ -50,7 +50,7 @@ const DESK_STATUS_META: Record<DeskStatus, { label: string; className: string }>
 
 const ACK_WINDOW_MS = 90_000;
 
-function createClientPingId(): string {
+function createClientTraceId(): string {
   if (typeof globalThis.crypto?.getRandomValues === "function") {
     const bytes = new Uint8Array(6);
     globalThis.crypto.getRandomValues(bytes);
@@ -159,8 +159,8 @@ export function PingDeskCard() {
     event.preventDefault();
     if (isDisabled) return;
 
-    const pingId = createClientPingId();
-    beginPingTrace(pingId);
+    const traceId = createClientTraceId();
+    beginPingTrace(traceId);
     setAckWindowOpen(false);
     setAckTimedOut(false);
     setIsSubmitting(true);
@@ -170,7 +170,7 @@ export function PingDeskCard() {
       const result = await pingDesk({
         sender,
         note,
-        pingId,
+        traceId,
         intent,
         lens: roleLens,
         briefCode: activeBrief?.code,
@@ -178,8 +178,8 @@ export function PingDeskCard() {
 
       switch (result.kind) {
         case "success":
-          if (result.trace && result.trace.length > 0) {
-            reconcilePingTrace(result.pingId ?? pingId, result.trace);
+          if (result.pingId) {
+            reconcilePingTrace(result.pingId, result.trace ?? []);
           }
           if (result.ipQuota) {
             applyPingQuota(result.ipQuota);
@@ -187,7 +187,7 @@ export function PingDeskCard() {
           setFeedback({
             kind: "success",
             message: result.message,
-            pingId: result.pingId ?? pingId,
+            pingId: result.pingId,
             telegramSent: result.telegramSent,
             entryHash: result.entryHash,
           });
@@ -226,7 +226,7 @@ export function PingDeskCard() {
             "TELEGRAM_SKIP",
           ]);
           const actuatedViaTrace =
-            latestState.activePingId === pingId &&
+            (latestState.activeTraceId === traceId || latestState.activePingId !== null) &&
             latestState.pingTrace.some((entry) => confirmedStages.has(entry.stage));
           if (actuatedViaTrace) {
             setFeedback({
@@ -530,13 +530,13 @@ export function PingDeskCard() {
                     ) : (
                       <CopyIcon className="h-2.5 w-2.5" />
                     )}
-                    <span>{copiedReceipt === "link" ? "Link Copied" : "Copy Proof Link"}</span>
+                    <span>{copiedReceipt === "link" ? "Link Copied" : "Copy Receipt Link"}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       const url = `${SITE_URL}/r/${encodeURIComponent(feedback.pingId!)}`;
-                      const text = `I just physically popped the camera on a 2019 Xiaomi Mi 9T in Croatia! Ed25519-verified receipt: ${url}`;
+                      const text = `I just physically popped the camera on a 2019 Xiaomi Mi 9T in Croatia! Ed25519-signed receipt: ${url}`;
                       void navigator.clipboard?.writeText(text).then(() => {
                         setCopiedReceipt("share");
                         setTimeout(() => setCopiedReceipt(null), 1800);

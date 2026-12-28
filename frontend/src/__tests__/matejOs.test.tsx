@@ -362,7 +362,8 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     const shell = screen.getByTestId("matej-os-shell");
     expect(shell).toHaveAttribute("data-screen", "home");
 
-    useTelemetryStore.getState().beginPingTrace("homeack12345");
+    useTelemetryStore.getState().beginPingTrace("hometrace123");
+    useTelemetryStore.getState().reconcilePingTrace("homeack12345", []);
     useTelemetryStore.getState().applyPingAck({
       pingId: "homeack12345",
       kind: "preset",
@@ -432,5 +433,22 @@ describe("MatejOS Zero-Scroll Phone Simulator", () => {
     expect(shell).toHaveAttribute("data-screen", "telemetry");
     expect(await within(shell).findByText("AC Lost · Battery")).toBeInTheDocument();
     expect(within(shell).queryByText("Cap Policy 80%")).not.toBeInTheDocument();
+  });
+
+  it("adapts headline for /brief/fullstack, avoids nested interactive controls, and discloses /for/:code and Cal.com", async () => {
+    useOsStore.getState().setRoleLens("fullstack");
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(
+      screen.getAllByText("Senior Full-Stack & Systems Software Engineer").length,
+    ).toBeGreaterThanOrEqual(1);
+
+    const nested = document.querySelectorAll("button a, button button, a button, a a");
+    expect(nested.length).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: /privacy & gdpr logs/i }));
+    expect((await screen.findAllByText(/\/for\/:code/i)).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Cal\.com/i).length).toBeGreaterThanOrEqual(1);
   });
 });

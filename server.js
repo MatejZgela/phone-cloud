@@ -48,8 +48,10 @@ import {
   formatCookie,
   getClientIp,
   getZonedDateHour,
+  isAllowedPingOrigin,
   isHttpsRequest,
   normalizeLens,
+  normalizeRateLimitIp,
   parseCookies,
   sanitizeHttpsUrl,
   sanitizeText,
@@ -64,6 +66,14 @@ export function createApp(options = {}) {
   );
   const cooldownMs =
     Number.isFinite(rawCooldown) && rawCooldown > 0 ? rawCooldown : 60000;
+  const rawDailyPingCap = Number(
+    options.dailyPingCap ?? process.env.DAILY_PING_CAP ?? 120,
+  );
+  const dailyPingCap =
+    Number.isFinite(rawDailyPingCap) && rawDailyPingCap >= 1
+      ? Math.floor(rawDailyPingCap)
+      : 120;
+  const getRateLimitIp = (req) => normalizeRateLimitIp(getClientIp(req));
   const rawRetention = Number(
     options.retentionDays ?? process.env.ANALYTICS_RETENTION_DAYS ?? 90,
   );
@@ -718,7 +728,7 @@ export function createApp(options = {}) {
         maxStreams: broker.maxSseClients,
       });
     }
-    const clientIp = getClientIp(req);
+    const clientIp = getRateLimitIp(req);
     const ipCount = broker.sseCountByIp.get(clientIp) || 0;
     if (ipCount >= broker.maxSsePerIp) {
       return res
@@ -762,9 +772,9 @@ export function createApp(options = {}) {
     windowMs: pingWindowMs,
     max: pingMaxPerWindow,
     standardHeaders: true,
-    keyGenerator: (req) => getClientIp(req),
+    keyGenerator: (req) => getRateLimitIp(req),
     handler: (req, res) => {
-      const clientIp = getClientIp(req);
+      const clientIp = getRateLimitIp(req);
       const resetTime = req.rateLimit?.resetTime;
       const resetSec =
         resetTime instanceof Date
@@ -786,7 +796,7 @@ export function createApp(options = {}) {
 
   app.get("/api/ping-status", snapshotLimiter, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    const quota = await getIpPingQuota(getClientIp(req));
+    const quota = await getIpPingQuota(getRateLimitIp(req));
     return res.json({
       ...quota,
       cooldownRemainingSec: Math.max(
@@ -796,6 +806,27 @@ export function createApp(options = {}) {
     });
   });
 
+  function getDailyPingsUsed() {
+    const row = db
+      .prepare("SELECT COUNT(*) AS count FROM pings WHERE date(created_at) = date('now')")
+      .get();
+    return Number(row?.count || 0);
+  }
+
+  function requireSameOriginJson(req, res, next) {
+    if (!req.is("application/json")) {
+      return res
+        .status(415)
+        .json({ error: "Content-Type must be application/json" });
+    }
+    if (!isAllowedPingOrigin(req, canonicalHost)) {
+      return res
+        .status(403)
+        .json({ error: "Cross-origin desk ping requests are not allowed" });
+    }
+    return next();
+  }
+
   function checkCameraCooldown(_req, res, next) {
     const waitMs = lastTriggerAt + cooldownMs - Date.now();
     if (cameraBusy || waitMs > 0) {
@@ -804,11 +835,21 @@ export function createApp(options = {}) {
         retryAfterSec: Math.max(1, Math.ceil(waitMs / 1000)),
       });
     }
+    const dailyPingsUsed = getDailyPingsUsed();
+    if (dailyPingsUsed >= dailyPingCap) {
+      return res.status(429).json({
+        error: `Daily hardware motor protection cap reached (${dailyPingCap} pings/day UTC). Please try again tomorrow.`,
+        dailyCapReached: true,
+        dailyPingsUsed,
+        dailyPingCap,
+      });
+    }
     return next();
   }
 
   app.post(
     "/api/ping-desk",
+    requireSameOriginJson,
     express.json({ limit: "8kb" }),
     checkCameraCooldown,
     pingLimiter,
@@ -824,7 +865,7 @@ export function createApp(options = {}) {
 
       cameraBusy = true;
       cameraPhase = "intent_sent";
-      const clientIp = getClientIp(req);
+      const clientIp = getRateLimitIp(req);
       const edgePop = extractEdgePop(req);
       activePingPop = edgePop;
       lastTriggerAt = now;
@@ -838,11 +879,11 @@ export function createApp(options = {}) {
       const city = sanitizeText(req.get("cf-ipcity"), 60);
       const country = sanitizeText(req.get("cf-ipcountry"), 12);
 
-      const rawPingId =
-        typeof req.body?.pingId === "string" ? req.body.pingId.trim() : "";
-      const pingId = PING_ID_RE.test(rawPingId)
-        ? rawPingId
-        : crypto.randomBytes(6).toString("hex");
+      // Always generate pingId server-side so client input never enters the permanent signed ledger.
+      const pingId = crypto.randomBytes(8).toString("hex");
+      const rawTraceId =
+        typeof req.body?.traceId === "string" ? req.body.traceId.trim() : "";
+      const traceId = PING_ID_RE.test(rawTraceId) ? rawTraceId : null;
 
       const trace = [];
       const startedAt = Date.now();
@@ -855,6 +896,7 @@ export function createApp(options = {}) {
 
         const entry = {
           pingId,
+          ...(traceId ? { traceId } : {}),
           stage,
           detail,
           status,

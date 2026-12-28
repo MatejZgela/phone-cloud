@@ -157,7 +157,7 @@ export function MatejOsShell() {
       }
     : status === "live"
       ? {
-          label: "SSE LIVE",
+          label: "LIVE",
           dotClass: "bg-emerald-500 animate-pulse",
           textClass: "text-emerald-400",
         }
@@ -198,7 +198,10 @@ export function MatejOsShell() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1">
+          <span
+            className="inline-flex items-center gap-1"
+            title="Connected to live 2.5s telemetry stream from Pula"
+          >
             <span className={`h-1.5 w-1.5 rounded-full ${sseBadge.dotClass}`} />
             <span className={`font-semibold ${sseBadge.textClass}`}>{sseBadge.label}</span>
           </span>
@@ -221,6 +224,7 @@ export function MatejOsShell() {
             </button>
           ) : (
             <span
+              title="Battery charging capped at 80% for 24/7 Li-ion health"
               className={
                 batteryPct !== null ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]"
               }
@@ -242,9 +246,13 @@ export function MatejOsShell() {
         </div>
       </div>
 
-      {/* In-Phone Heads-Up Notification Tray (Telegram replies + GDPR consent) */}
+      {/* In-Phone Heads-Up Notification Tray (Telegram replies) */}
       <div className="pointer-events-none absolute inset-x-2.5 top-9 z-40 flex flex-col gap-2">
         <TelegramAckNotification />
+      </div>
+
+      {/* Bottom-Docked Consent Banner (leaves identity header unobstructed on first visit) */}
+      <div className="pointer-events-none absolute inset-x-2.5 bottom-8 z-40 flex flex-col gap-2">
         <ConsentBanner />
       </div>
 

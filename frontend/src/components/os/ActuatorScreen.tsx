@@ -81,7 +81,10 @@ export function ActuatorScreen() {
         className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 font-mono"
       >
         <div className="flex items-center justify-between gap-2 text-[9.5px] uppercase tracking-wider">
-          <span className={`inline-flex items-center gap-1.5 ${phaseTextClass}`}>
+          <span
+            title="Reflects server-side Android OS intent dispatch timing, not a physical motor position sensor"
+            className={`inline-flex items-center gap-1.5 ${phaseTextClass}`}
+          >
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass}`} />
             <span>{phaseLabel}</span>
           </span>
@@ -96,7 +99,7 @@ export function ActuatorScreen() {
 
         <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-1.5 text-[9px] tabular-nums text-[var(--text-muted)]">
           <span>TEMP {batteryTempText}</span>
-          <span>LENS COVERED · MIC OFF</span>
+          <span>OS INTENT TRACE · LENS COVERED · MIC OFF</span>
         </div>
       </section>
 

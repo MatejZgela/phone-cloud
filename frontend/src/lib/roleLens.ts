@@ -9,6 +9,7 @@ export interface RoleLensMeta {
   readonly id: RoleLens;
   readonly label: string;
   readonly shortLabel: string;
+  readonly roleTitle: string;
   readonly projectPriority: readonly string[];
   readonly highlightTag: string;
   readonly proofMetrics: readonly [LensProofMetric, LensProofMetric, LensProofMetric];
@@ -22,6 +23,7 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
     id: "all",
     label: "All Systems",
     shortLabel: "All",
+    roleTitle: "Senior Frontend & Full-Stack Software Engineer",
     projectPriority: [
       "cognism-architecture",
       "phone-cloud",
@@ -43,6 +45,7 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
     id: "frontend",
     label: "Frontend Architecture",
     shortLabel: "FE",
+    roleTitle: "Senior Frontend & UI Architecture Engineer",
     projectPriority: [
       "cognism-architecture",
       "phone-cloud",
@@ -64,6 +67,7 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
     id: "fullstack",
     label: "Full-Stack / Systems",
     shortLabel: "Full-Stack",
+    roleTitle: "Senior Full-Stack & Systems Software Engineer",
     projectPriority: [
       "phone-cloud",
       "client-portal-ai",
@@ -75,7 +79,7 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
     proofMetrics: [
       { label: "Runtime", value: "Node / FastAPI" },
       { label: "PostGIS RLS", value: "<15ms" },
-      { label: "CI Suite", value: "97+ tests" },
+      { label: "CI Suite", value: "95 tests" },
     ],
     featuredProjectId: "phone-cloud",
     featuredCtaLabel: "Inspect Bare-Metal Phone Cloud",
@@ -85,6 +89,7 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
     id: "product",
     label: "Product Engineering",
     shortLabel: "Product",
+    roleTitle: "Senior Product & Full-Stack Engineer",
     projectPriority: [
       "cognism-architecture",
       "protaxi-pula",
@@ -106,6 +111,7 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
     id: "fde",
     label: "Forward Deployed / Field",
     shortLabel: "FDE",
+    roleTitle: "Forward Deployed & Field Systems Engineer",
     projectPriority: [
       "phone-cloud",
       "crewsignum",
@@ -127,6 +133,7 @@ export const ROLE_LENSES: readonly RoleLensMeta[] = [
     id: "ai",
     label: "AI Engineering",
     shortLabel: "AI",
+    roleTitle: "Applied AI & Full-Stack Software Engineer",
     projectPriority: [
       "client-portal-ai",
       "phone-cloud",

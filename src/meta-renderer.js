@@ -14,7 +14,7 @@ export const LENS_OG_COPY = {
   fullstack: {
     title: "Matej Žgela — Full-Stack & Systems Brief (Node 22 / FastAPI / PostGIS)",
     description:
-      "End-to-end systems: <15ms PostGIS RLS, SQLite WAL, bare-metal Android 17 server, 97+ automated tests.",
+      "End-to-end systems: <15ms PostGIS RLS, SQLite WAL, bare-metal Android 17 server, 95 automated tests.",
   },
   product: {
     title: "Matej Žgela — Product Engineering Brief",

@@ -26,14 +26,14 @@ export function WorkstationTopBar() {
       ? "EDGE FAILOVER DRILL · SIMULATED CUT"
       : "EDGE FAILOVER · MI 9T OFFLINE"
     : status === "live"
-      ? "LIVE SSE TELEMETRY"
+      ? "LIVE TELEMETRY STREAM"
       : status === "snapshot"
         ? "HIGH TRAFFIC · SNAPSHOT MODE"
         : status === "offline"
-          ? "SSE OFFLINE"
+          ? "STREAM OFFLINE"
           : status === "reconnecting"
-            ? "SSE RECONNECTING"
-            : "SSE CONNECTING";
+            ? "RECONNECTING"
+            : "CONNECTING";
 
   const dotClass = failoverMode
     ? "bg-amber-500"
@@ -85,13 +85,19 @@ export function WorkstationTopBar() {
           <span className="text-[var(--text-muted)]">PHONE CLOUD</span>
         </div>
         <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] tracking-widest tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
+          <span
+            className="inline-flex items-center gap-1.5"
+            title="Live Server-Sent Events (SSE) stream pushed every 2.5s from the Mi 9T in Pula"
+          >
             <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
             <span className={textClass}>{statusText}</span>
           </span>
           {activeStreams !== null && maxStreams !== null && !failoverMode ? (
-            <span className="text-[var(--text-muted)]">
-              · {activeStreams}/{maxStreams} SSE{popSummary ? ` · ${popSummary}` : ""}
+            <span
+              className="text-[var(--text-muted)]"
+              title="Active Server-Sent Events (SSE) connections"
+            >
+              · {activeStreams}/{maxStreams} live{popSummary ? ` · ${popSummary}` : ""}
             </span>
           ) : null}
         </div>
@@ -114,11 +120,12 @@ export function WorkstationTopBar() {
         <button
           type="button"
           onClick={toggleWireXray}
-          aria-label="Toggle SSE Wire X-Ray Inspector"
+          title="Inspect live server latency, Web Vitals, and raw telemetry stream (Ctrl+Shift+X)"
+          aria-label="Toggle Live Network Inspector (Wire X-Ray)"
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--text-muted)] transition-colors hover:border-emerald-500/45 hover:text-emerald-300"
         >
           <XrayIcon className="h-3 w-3" />
-          <span>Wire X-Ray</span>
+          <span>Live Inspector</span>
         </button>
       </div>
 

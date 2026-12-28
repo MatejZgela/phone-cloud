@@ -68,7 +68,7 @@ export interface TelemetryPayload {
 export interface PingDeskRequest {
   sender?: string;
   note?: string;
-  pingId?: string;
+  traceId?: string;
   intent?: PingIntent;
   lens?: string;
   briefCode?: string;
@@ -86,6 +86,7 @@ export type PingTraceStatus = "ok" | "warn" | "error";
 
 export interface PingTraceEvent {
   pingId: string;
+  traceId?: string;
   stage: PingTraceStage;
   detail: string;
   status: PingTraceStatus;
@@ -348,6 +349,7 @@ export function isPingTraceEvent(value: unknown): value is PingTraceEvent {
   return (
     typeof value.pingId === "string" &&
     value.pingId.length > 0 &&
+    (value.traceId === undefined || typeof value.traceId === "string") &&
     typeof value.stage === "string" &&
     PING_TRACE_STAGES.has(value.stage) &&
     typeof value.detail === "string" &&

@@ -158,6 +158,51 @@ export function DesktopWideReader() {
                 ) : null}
               </div>
             ) : null}
+
+            {activeProject.deepDive && activeProject.deepDive.length > 0 ? (
+              <section
+                aria-label="Engineering deep dive"
+                className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-inset)]/60 p-4"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
+                  <h3 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-400">
+                    Engineering Deep Dive
+                  </h3>
+                  <span className="font-mono text-[9.5px] text-[var(--text-muted)]">
+                    {activeProject.deepDive.length} initiatives
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {activeProject.deepDive.map((item) => (
+                    <article
+                      key={item.title}
+                      className="space-y-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] p-3 text-xs leading-relaxed"
+                    >
+                      <h4 className="font-semibold text-[var(--text-primary)]">{item.title}</h4>
+                      <p className="text-[var(--text-muted)]">
+                        <strong className="text-[var(--text-secondary)]">Context:</strong>{" "}
+                        {item.context}
+                      </p>
+                      <p className="text-[var(--text-muted)]">
+                        <strong className="text-[var(--text-secondary)]">Constraints:</strong>{" "}
+                        {item.constraints}
+                      </p>
+                      <p className="text-[var(--text-secondary)]">
+                        <strong className="text-[var(--text-primary)]">Ownership:</strong>{" "}
+                        {item.contribution}
+                      </p>
+                      <p className="text-[var(--text-muted)]">
+                        <strong className="text-amber-300">Decision &amp; Tradeoff:</strong>{" "}
+                        {item.decision} {item.tradeoff}
+                      </p>
+                      <p className="text-emerald-300">
+                        <strong>Outcome:</strong> {item.outcome}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </>
         ) : currentScreen === "experience" && activeExperience ? (
           <div className="space-y-4">

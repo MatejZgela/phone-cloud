@@ -101,14 +101,14 @@ export function WireXrayDrawer() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="SSE Wire X-Ray Inspector"
+      aria-label="Live Network Inspector (Wire X-Ray)"
       className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-4xl rounded-xl border border-[var(--border-strong)] bg-[#06080a]/96 font-mono text-[11px] text-[var(--text-primary)] shadow-2xl backdrop-blur-md"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <XrayIcon className="h-3.5 w-3.5 text-emerald-400" />
           <span className="font-semibold uppercase tracking-wider">
-            Edge-to-Silicon Wire X-Ray
+            Live Network Inspector · Wire X-Ray
           </span>
           <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 text-[9.5px] text-[var(--text-muted)]">
             {status.toUpperCase()}

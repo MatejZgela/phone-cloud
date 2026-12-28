@@ -378,10 +378,11 @@ export function TelemetryScreen() {
           <button
             type="button"
             onClick={toggleWireXray}
+            title="Inspect live server latency, Web Vitals, and raw telemetry stream"
             className="inline-flex cursor-pointer items-center gap-1 text-emerald-400 hover:underline"
           >
             <XrayIcon className="h-2.5 w-2.5" />
-            <span>Wire X-Ray</span>
+            <span>Live Inspector</span>
           </button>
         </div>
       </section>

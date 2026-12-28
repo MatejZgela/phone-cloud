@@ -10,6 +10,17 @@ const FAILOVER_ARMED_HEADER = "X-Edge-Failover-Armed";
 const FAILOVER_META_TAG = '<meta name="phone-cloud-failover" content="true" />';
 const FAILOVER_DRILL_META_TAG = '<meta name="phone-cloud-failover-drill" content="true" />';
 
+const FAILOVER_SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+};
+
 function cloneWithOriginHeaders(response, originValue, extraHeaders = {}) {
   const outHeaders = new Headers(response.headers);
   outHeaders.set(FAILOVER_HEADER, originValue);
@@ -299,6 +310,11 @@ export function createFailoverHandler({
       isDrill ? FAILOVER_DRILL_HEADER_VALUE : FAILOVER_HEADER_VALUE,
     );
     outHeaders.set(FAILOVER_ARMED_HEADER, "true");
+    for (const [headerName, headerValue] of Object.entries(FAILOVER_SECURITY_HEADERS)) {
+      if (!outHeaders.has(headerName)) {
+        outHeaders.set(headerName, headerValue);
+      }
+    }
     if (isDrill) {
       outHeaders.set("X-Robots-Tag", "noindex, nofollow");
     }

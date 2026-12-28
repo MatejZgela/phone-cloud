@@ -65,9 +65,9 @@ export function CommandPalette() {
       {
         id: "act-xray",
         group: "Power",
-        label: "Toggle SSE Wire X-Ray Inspector",
+        label: "Toggle Live Network Inspector (Wire X-Ray)",
         hint: "Ctrl+Shift+X",
-        keywords: "xray debug sse server timing probe",
+        keywords: "xray inspector debug sse server timing probe",
         run: () => toggleWireXray(),
       },
       {

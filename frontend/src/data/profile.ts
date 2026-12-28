@@ -331,7 +331,7 @@ export const ARCHITECTURE_NODES: readonly ArchitectureNode[] = [
     title: "Cloudflare Tunnel",
     subtitle: "Zero-open-port TLS ingress · HTTP/2",
     detail:
-      "Terminates HTTPS on residential fiber via cloudflared (--protocol http2) without router port-forwarding, forwarding unbuffered SSE frames and Cloudflare geolocation headers to localhost. An optional Cloudflare Worker static edge failover mirror (edge-failover/worker.js, ready for edge deployment) can serve a static portfolio/CV snapshot if the Mi 9T origin goes offline.",
+      "Terminates HTTPS on residential fiber via cloudflared (--protocol http2) without router port-forwarding, forwarding unbuffered SSE frames and Cloudflare geolocation headers to localhost. Fronted by a live Cloudflare Worker static edge failover mirror (edge-failover/worker.js + Cloudflare Pages) that serves a static portfolio/CV snapshot if the Mi 9T origin goes offline.",
     sourceFile: "server.js",
     sourceUrl: PHONE_CLOUD_ACTUATOR_URL,
   },
@@ -426,7 +426,7 @@ export const ARCHITECTURE_TRADEOFFS: readonly ArchitectureTradeoff[] = [
     constraint:
       "A single desk-hosted phone over residential fiber has no multi-region HA cluster—power loss, ISP outages, or thermal reboots take the live node offline.",
     decision:
-      "Embrace single-node honesty rather than faking cloud HA: runit auto-restarts crashed processes locally, and an optional Cloudflare Worker static edge failover mirror (edge-failover/worker.js, ready for edge deployment) can keep the portfolio and CV reachable with a calm failover banner if residential fiber or hardware goes offline.",
+      "Embrace single-node honesty rather than faking cloud HA: runit auto-restarts crashed processes locally, and a live Cloudflare Worker static edge failover mirror (edge-failover/worker.js + Cloudflare Pages) keeps the portfolio and CV reachable with a calm failover banner if residential fiber or hardware goes offline.",
   },
 ];
 

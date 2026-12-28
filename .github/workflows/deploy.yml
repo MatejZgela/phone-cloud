@@ -172,17 +172,28 @@ jobs:
             ProxyCommand cloudflared access ssh --hostname %h --id "\$CF_ACCESS_CLIENT_ID" --secret "\$CF_ACCESS_CLIENT_SECRET"
           EOF
           chmod 600 ~/.ssh/config
-      - name: Sync frontend/dist (preserving CV if absent in repo) and backend files
+      - name: Stage and atomically swap frontend/dist (preserving CV if absent in repo) and backend files
         run: |
-          ssh mi9t-cf 'mkdir -p ~/phone-cloud/public ~/phone-cloud/.deploy-bak && if [ -f ~/phone-cloud/public/MatejZgela_CV.pdf ]; then cp ~/phone-cloud/public/MatejZgela_CV.pdf ~/phone-cloud/.deploy-bak/MatejZgela_CV.pdf; fi && rm -rf ~/phone-cloud/public/* ~/phone-cloud/src'
-          scp -r frontend/dist/* mi9t-cf:~/phone-cloud/public/
+          ssh mi9t-cf 'rm -rf ~/phone-cloud/.staging && mkdir -p ~/phone-cloud/.staging/public ~/phone-cloud/.staging/src ~/phone-cloud/.staging/root'
+          scp -r frontend/dist/* mi9t-cf:~/phone-cloud/.staging/public/
+          scp -r src/* mi9t-cf:~/phone-cloud/.staging/src/
+          scp server.js instrument.js package.json package-lock.json mi9t-cf:~/phone-cloud/.staging/root/
           if [ ! -f frontend/dist/MatejZgela_CV.pdf ]; then
-            ssh mi9t-cf 'if [ -f ~/phone-cloud/.deploy-bak/MatejZgela_CV.pdf ]; then mv ~/phone-cloud/.deploy-bak/MatejZgela_CV.pdf ~/phone-cloud/public/MatejZgela_CV.pdf; fi'
-          else
-            ssh mi9t-cf 'rm -f ~/phone-cloud/.deploy-bak/MatejZgela_CV.pdf'
+            ssh mi9t-cf 'if [ -f ~/phone-cloud/public/MatejZgela_CV.pdf ]; then cp ~/phone-cloud/public/MatejZgela_CV.pdf ~/phone-cloud/.staging/public/MatejZgela_CV.pdf; fi'
           fi
-          scp server.js instrument.js package.json package-lock.json mi9t-cf:~/phone-cloud/
-          scp -r src mi9t-cf:~/phone-cloud/
+          ssh mi9t-cf '
+            set -e
+            cd ~/phone-cloud
+            test -f .staging/public/index.html
+            test -f .staging/root/server.js
+            rm -rf public.prev src.prev
+            if [ -d public ]; then mv public public.prev; fi
+            mv .staging/public public
+            if [ -d src ]; then mv src src.prev; fi
+            mv .staging/src src
+            mv .staging/root/server.js .staging/root/instrument.js .staging/root/package.json .staging/root/package-lock.json .
+            rm -rf .staging
+          '
       - name: Sync pure-JS ARM64 deps when package-lock.json changed
         run: |
           LOCAL_HASH=$(sha256sum package-lock.json | awk '{print $1}')
@@ -235,5 +246,23 @@ jobs:
 
           echo "Checking live SVG badge..."
           curl -sfI https://matejzgela.from.hr/api/badge/status.svg | grep -qi 'image/svg+xml'
+
+          echo "Checking CV PDF on origin and Cloudflare Pages failover mirror..."
+          ORIGIN_CV=/tmp/origin-cv.pdf
+          MIRROR_CV=/tmp/mirror-cv.pdf
+          ORIGIN_CT=$(curl -sfL -o "$ORIGIN_CV" -w '%{http_code} %{content_type}' https://matejzgela.from.hr/MatejZgela_CV.pdf)
+          MIRROR_CT=$(curl -sfL -o "$MIRROR_CV" -w '%{http_code} %{content_type}' https://phone-cloud-mirror.pages.dev/MatejZgela_CV.pdf)
+          echo "Origin CV: $ORIGIN_CT"
+          echo "Mirror CV: $MIRROR_CT"
+          echo "$ORIGIN_CT" | grep -qi '^200 application/pdf'
+          echo "$MIRROR_CT" | grep -qi '^200 application/pdf'
+          head -c 5 "$ORIGIN_CV" | grep -q '^%PDF-'
+          head -c 5 "$MIRROR_CV" | grep -q '^%PDF-'
+          ORIGIN_SHA=$(sha256sum "$ORIGIN_CV" | awk '{print $1}')
+          MIRROR_SHA=$(sha256sum "$MIRROR_CV" | awk '{print $1}')
+          echo "Origin SHA-256: $ORIGIN_SHA"
+          echo "Mirror SHA-256: $MIRROR_SHA"
+          test "$ORIGIN_SHA" = "$MIRROR_SHA"
+          rm -f "$ORIGIN_CV" "$MIRROR_CV"
 
           echo "All public production probes passed!"

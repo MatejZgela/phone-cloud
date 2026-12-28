@@ -138,7 +138,15 @@ export function initDatabase(dbPath) {
   }
 
   db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_pings_ping_id ON pings(ping_id);
+    UPDATE pings
+    SET ping_id = ping_id || '-' || id
+    WHERE ping_id IS NOT NULL
+      AND id NOT IN (
+        SELECT MIN(id) FROM pings WHERE ping_id IS NOT NULL GROUP BY ping_id
+      );
+    DROP INDEX IF EXISTS idx_pings_ping_id;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_pings_ping_id_unique
+      ON pings(ping_id) WHERE ping_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_visits_brief_code ON visits(brief_code);
 
     CREATE TABLE IF NOT EXISTS telemetry_samples (

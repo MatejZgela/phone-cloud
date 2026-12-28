@@ -14,7 +14,7 @@ Visitors can trigger a real physical interaction on Matej's Xiaomi Mi 9T desk se
 ## Decision
 - Execute `execFile("am", ...)` with zero shell interpolation (`STILL_IMAGE_CAMERA_SECURE` front facing `1` → wait `3500ms` → `HOME`).
 - Protect the motor with an in-flight `cameraBusy` mutex, `60s` global cooldown (evaluated before per-IP rate limit), and `2 / 15m` per-IP limit.
-- Physically cover the lens and block microphone access system-wide. Provide verifiable proof via live SSE `ping_trace`, Ed25519 hash-chained zero-PII receipts (`/r/:pingId`), and optional live Telegram quick-replies.
+- Physically cover the lens and block microphone access system-wide. Provide a tamper-evident actuation log via live SSE `ping_trace`, Ed25519 hash-chained zero-PII receipts (`/r/:pingId`), and optional live Telegram quick-replies.
 
 ## Consequences
 - Safe public physical actuation with zero PII exposed in receipts or logs.

@@ -31,9 +31,19 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
     body: "Optional sender (max 40 chars) and note (max 120 chars) fields submitted via Ping Desk are stored in SQLite on the Mi 9T and forwarded to Matej's private Telegram bot to deliver the notification. Visitor-submitted text fields (sender, note, and ack reply) are automatically scrubbed from SQLite after 90 days, keeping only the anonymous actuation counter.",
   },
   {
+    id: "hiring-briefs",
+    title: "Personalized Hiring Brief Links (/for/:code)",
+    body: "Opening a custom /for/:code link sends a real-time alert to Matej's private Telegram bot containing the brief label, Cloudflare city/country headers, and device category (desktop or mobile). Raw IP addresses and personal identities are never included.",
+  },
+  {
+    id: "bookings",
+    title: "15-Minute Intro Bookings (Cal.com)",
+    body: "If you choose to book an intro slot via the external Cal.com link, Cal.com sends a signed webhook (POST /api/webhooks/cal) that forwards the booking details you submitted (name, email, time slot, and notes) to Matej's private Telegram bot. SQLite stores only the anonymous booking event type and optional brief code, auto-deleted after 90 days.",
+  },
+  {
     id: "processors",
     title: "Third-Party Processors & Self-Hosted Fonts",
-    body: "Sub-processors are Cloudflare (TLS tunnel, routing, geo headers), Sentry (error tracking + opt-in Replay), and Telegram (desk ping alerts). Inter and JetBrains Mono fonts are self-hosted—no external Google Fonts requests are made.",
+    body: "Sub-processors are Cloudflare (TLS tunnel, routing, geo headers), Sentry (error tracking + opt-in Replay), Telegram (desk ping alerts, brief-open alerts, and booking notifications), and Cal.com (optional intro scheduling and booking webhooks when you choose to book). Inter and JetBrains Mono fonts are self-hosted—no external Google Fonts requests are made.",
   },
   {
     id: "retention",

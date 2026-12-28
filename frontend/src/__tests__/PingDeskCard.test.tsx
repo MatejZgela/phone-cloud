@@ -131,38 +131,47 @@ describe("PingDeskCard", () => {
   it("renders the live monospace actuation trace, server.js link, live Telegram quick-reply, and privacy callout", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (_url, init) => {
-      const parsedBody = JSON.parse(String(init?.body || "{}")) as { pingId?: string };
-      const pid = parsedBody.pingId || "fallbackid12";
+      const parsedBody = JSON.parse(String(init?.body || "{}")) as {
+        pingId?: string;
+        traceId?: string;
+      };
+      expect(parsedBody.pingId).toBeUndefined();
+      expect(typeof parsedBody.traceId).toBe("string");
+      const serverPid = "serverpid0000001";
       return new Response(
         JSON.stringify({
           ok: true,
-          pingId: pid,
+          pingId: serverPid,
           telegramSent: true,
           message: "Camera raised on Matej’s desk in Pula!",
           trace: [
             {
-              pingId: pid,
+              pingId: serverPid,
+              traceId: parsedBody.traceId,
               stage: "INTENT_SENT",
               detail: "am start STILL_IMAGE_CAMERA_SECURE (front)",
               status: "ok",
               elapsedMs: 12,
             },
             {
-              pingId: pid,
+              pingId: serverPid,
+              traceId: parsedBody.traceId,
               stage: "MOTOR_UP",
               detail: "Front camera active · holding 3500ms",
               status: "ok",
               elapsedMs: 240,
             },
             {
-              pingId: pid,
+              pingId: serverPid,
+              traceId: parsedBody.traceId,
               stage: "HOME_RETURN",
               detail: "am start HOME · stepper motor retracting",
               status: "ok",
               elapsedMs: 3760,
             },
             {
-              pingId: pid,
+              pingId: serverPid,
+              traceId: parsedBody.traceId,
               stage: "TELEGRAM_OK",
               detail: "Telegram Bot #1 alert dispatched",
               status: "ok",
@@ -236,9 +245,10 @@ describe("PingDeskCard", () => {
   it("reconciles edge failover 503 as success when SSE trace already confirmed MOTOR_UP", async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (_url, init) => {
-      const parsedBody = JSON.parse(String(init?.body || "{}")) as { pingId?: string };
+      const parsedBody = JSON.parse(String(init?.body || "{}")) as { traceId?: string };
       useTelemetryStore.getState().appendPingTrace({
-        pingId: parsedBody.pingId || "",
+        pingId: "server-failover-1",
+        traceId: parsedBody.traceId,
         stage: "MOTOR_UP",
         detail: "am=confirmed (120ms) · holding 3500ms",
         status: "ok",

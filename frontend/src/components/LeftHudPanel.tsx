@@ -76,7 +76,7 @@ export function LeftHudPanel() {
           {PROFILE.name}
         </h1>
         <p className="mt-1 text-sm font-medium text-[var(--text-secondary)]">
-          {PROFILE.role}
+          {lensMeta.roleTitle}
         </p>
         <p className="mt-1 font-mono text-[10px] tracking-wide text-[var(--text-muted)]">
           {lensMeta.highlightTag}
@@ -220,12 +220,12 @@ export function LeftHudPanel() {
 
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3.5 font-mono text-[10px] tracking-wide">
         <span
-          title="NODE 22 • ANDROID 17 CUSTOM ROM • 80% CAP"
+          title="Live viewers connected · Android 17 phone · Charging capped at 80% to protect battery longevity"
           className="min-w-0 truncate text-[var(--text-muted)] tabular-nums"
         >
           {activeStreams !== null && maxStreams !== null
-            ? `SSE ${activeStreams}/${maxStreams} • ANDROID 17 • 80% CAP`
-            : "NODE 22 • ANDROID 17 CUSTOM ROM • 80% CAP"}
+            ? `${activeStreams}/${maxStreams} LIVE • ANDROID 17 • 80% BATTERY CAP`
+            : "NODE 22 • ANDROID 17 • 80% BATTERY CAP"}
         </span>
         <div className="flex shrink-0 items-center gap-2.5">
           <button

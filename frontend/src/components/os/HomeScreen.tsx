@@ -7,6 +7,7 @@ import {
   formatCooldown,
   formatUptime,
 } from "../../lib/format";
+import { getRoleLensMeta } from "../../lib/roleLens";
 import { useConsentStore } from "../../stores/useConsentStore";
 import { useOsStore, type OsScreen } from "../../stores/useOsStore";
 import { useTelemetryStore } from "../../stores/useTelemetryStore";
@@ -59,6 +60,8 @@ interface HomeScreenProps {
 
 export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
   const openApp = useOsStore((s) => s.openApp);
+  const roleLens = useOsStore((s) => s.roleLens);
+  const lensMeta = getRoleLensMeta(roleLens);
   const consent = useConsentStore((s) => s.consent);
 
   const status = useTelemetryStore((s) => s.status);
@@ -141,59 +144,59 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
 
   return (
     <div className="os-scroll-hidden flex h-full w-full flex-col justify-between gap-2 px-3 py-2">
-      {/* Compact Engineer Identity Block (clickable -> full bio screen) */}
+      {/* Compact Engineer Identity Block (sibling controls — no nested <a> inside <button>) */}
       <section aria-label="Engineer summary" className="shrink-0">
-        <button
-          type="button"
-          onClick={() => openApp("about")}
-          onPointerEnter={() => onPrefetchScreen?.("about")}
-          onFocus={() => onPrefetchScreen?.("about")}
-          aria-label="Open full bio for Matej Žgela"
-          className="group w-full cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-left transition-colors hover:border-emerald-500/40"
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <h1 className="text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:hidden">
-              {PROFILE.name.toUpperCase()}
-            </h1>
-            <p className="hidden text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:block">
-              {PROFILE.name.toUpperCase()}
+        <div className="group relative w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-left transition-colors hover:border-emerald-500/40">
+          <button
+            type="button"
+            onClick={() => openApp("about")}
+            onPointerEnter={() => onPrefetchScreen?.("about")}
+            onFocus={() => onPrefetchScreen?.("about")}
+            aria-label="Open full bio for Matej Žgela"
+            className="absolute inset-0 z-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-emerald-400"
+          />
+          <div className="pointer-events-none relative z-10">
+            <div className="flex items-baseline justify-between gap-2">
+              <h1 className="text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:hidden">
+                {PROFILE.name.toUpperCase()}
+              </h1>
+              <p className="hidden text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:block">
+                {PROFILE.name.toUpperCase()}
+              </p>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <a
+                  href={BOOKING_URL || MAILTO_INTRO_URL}
+                  target={BOOKING_URL ? "_blank" : undefined}
+                  rel={BOOKING_URL ? "noreferrer" : undefined}
+                  onClick={() => trackEvent("external_link", "mobile-home-book")}
+                  className="pointer-events-auto relative z-20 rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-wide text-emerald-300 lg:hidden"
+                >
+                  {BOOKING_URL ? "Book 15m" : "Intro"}
+                </a>
+                <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-400">
+                  Pula, HR
+                </span>
+              </div>
+            </div>
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+              {lensMeta.roleTitle}
             </p>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <a
-                href={BOOKING_URL || MAILTO_INTRO_URL}
-                target={BOOKING_URL ? "_blank" : undefined}
-                rel={BOOKING_URL ? "noreferrer" : undefined}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  trackEvent("external_link", "mobile-home-book");
-                }}
-                className="rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-wide text-emerald-300 lg:hidden"
-              >
-                {BOOKING_URL ? "Book 15m" : "Intro"}
-              </a>
-              <span className="font-mono text-[9px] uppercase tracking-wider text-emerald-400">
-                Pula, HR
+            <p className="mt-0.5 truncate font-mono text-[9px] text-[var(--text-muted)]">
+              {PROFILE.primaryStack}
+            </p>
+            <p className="mt-0.5 truncate font-mono text-[9px] text-emerald-400/90">
+              EU/UK/US Global Remote · HR Hybrid · Direct / EoR / B2B
+            </p>
+            <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9.5px] text-[var(--text-muted)]">
+              <span className="truncate">
+                Bare-Metal Phone Cloud • Snapdragon 730 • Node 22
+              </span>
+              <span className="shrink-0 text-[9px] text-[var(--text-muted)] group-hover:text-emerald-400">
+                Full bio →
               </span>
             </div>
           </div>
-          <p className="text-[11px] font-medium text-[var(--text-secondary)]">
-            {PROFILE.role}
-          </p>
-          <p className="mt-0.5 truncate font-mono text-[9px] text-[var(--text-muted)]">
-            {PROFILE.primaryStack}
-          </p>
-          <p className="mt-0.5 truncate font-mono text-[9px] text-emerald-400/90">
-            EU/UK/US Global Remote · HR Hybrid · Direct / EoR / B2B
-          </p>
-          <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9.5px] text-[var(--text-muted)]">
-            <span className="truncate">
-              Bare-Metal Phone Cloud • Snapdragon 730 • Node 22
-            </span>
-            <span className="shrink-0 text-[9px] text-[var(--text-muted)] group-hover:text-emerald-400">
-              Full bio →
-            </span>
-          </div>
-        </button>
+        </div>
       </section>
 
       {/* Single Entry Point: Telemetry Dashboard Widget */}
@@ -263,6 +266,7 @@ export function HomeScreen({ onPrefetchScreen }: HomeScreenProps) {
           <span className="truncate">{uptimeText}</span>
           <span className="text-white/20">•</span>
           <span
+            title="Battery charging capped at 80% for 24/7 Li-ion health"
             className={
               data && data.batteryPct !== null
                 ? powerMode === "ups"

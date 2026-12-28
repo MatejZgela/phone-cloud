@@ -109,16 +109,17 @@ Xiaomi Mi 9T (Android 17 custom ROM · Termux · runit)
 Copy `.env.example` to `.env` (repo root) and `frontend/.env.example` to `frontend/.env.local` before running locally (do not commit `.env`, `frontend/.env.local`, or `pings.db`).
 
 ```bash
-# Backend + Edge Failover Worker checks & tests (repo root: 39 tests across server, upgrades, worker)
+# Backend + Edge Failover Worker checks & tests (repo root: 43 tests across server, upgrades, worker)
 npm ci
 npm run check
 npm test
 
-# Frontend checks, tests, and production build (8 suites)
+# Frontend checks, tests, and production build (44 Vitest tests across 8 suites + 8 Playwright E2E tests)
 cd frontend
 npm ci
 npx tsc -b --noEmit
 npm run lint
 CI=true npm test          # Windows PowerShell: $env:CI='true'; npm test
 npm run build
+npm run test:e2e
 ```

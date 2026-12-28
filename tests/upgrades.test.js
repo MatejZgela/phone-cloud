@@ -136,27 +136,33 @@ describe("Hiring-Impact Upgrades (Backend + Worker)", () => {
         intent: "hiring",
         lens: "fde",
         briefCode: "acme-fde",
-        pingId: "receipt1234",
+        pingId: "client-injected-id",
+        traceId: "ephemeral-trace-1",
       },
     });
     assert.equal(ping.status, 200);
+    const serverPingId = ping.json().pingId;
+    assert.match(serverPingId, /^[0-9a-f]{16}$/);
+    assert.notEqual(serverPingId, "client-injected-id");
     assert.match(pingAlerts[0], /London, GB/);
     assert.match(pingAlerts[0], /lens=fde/);
     assert.match(pingAlerts[0], /brief=acme-fde/);
 
     const receiptRes = await inject(ctx.app, {
       method: "GET",
-      url: "/api/receipt/receipt1234",
+      url: `/api/receipt/${serverPingId}`,
     });
     assert.equal(receiptRes.status, 200);
     const body = receiptRes.json();
-    assert.equal(body.pingId, "receipt1234");
+    assert.equal(body.pingId, serverPingId);
     assert.equal(body.edgePop, "FRA");
     assert.equal(body.sender, undefined);
     assert.equal(body.note, undefined);
     assert.equal(body.ack_reply, undefined);
     assert.ok(!receiptRes.text.includes("Secret Recruiter Name"));
     assert.ok(!receiptRes.text.includes("Confidential hiring note"));
+    assert.ok(!receiptRes.text.includes("client-injected-id"));
+    assert.ok(!receiptRes.text.includes("ephemeral-trace-1"));
 
     const pub = crypto.createPublicKey({ key: body.publicJwk, format: "jwk" });
     const verified = crypto.verify(

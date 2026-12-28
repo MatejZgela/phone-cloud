@@ -29,6 +29,16 @@ export interface ProjectAdr {
   readonly codeDiff?: ProjectCodeDiff;
 }
 
+export interface ProjectDeepDiveItem {
+  readonly title: string;
+  readonly context: string;
+  readonly constraints: string;
+  readonly contribution: string;
+  readonly decision: string;
+  readonly tradeoff: string;
+  readonly outcome: string;
+}
+
 export type ProjectLabId = "webcrypto" | "raycasting" | "cognism-adapter";
 
 export interface ProjectCaseStudy {
@@ -44,6 +54,7 @@ export interface ProjectCaseStudy {
   readonly tradeoffs: readonly string[];
   readonly diagram?: ProjectDiagramSpec;
   readonly adr?: ProjectAdr;
+  readonly deepDive?: readonly ProjectDeepDiveItem[];
   readonly labId?: ProjectLabId;
   readonly labLabel?: string;
   readonly featured?: boolean;
@@ -117,6 +128,53 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
       outcome:
         "~25% lower page-level rendering overhead, ~30% fewer post-release UI/styling QA defects, ~20% fewer change-detection cycles, and ~30% less recurring PR revision rework.",
     },
+    deepDive: [
+      {
+        title: "1. Zero-Freeze Dual UI Library Migrations (ng-zorro → Kendo UI → PrimeNG)",
+        context:
+          "Multiple product squads shipped weekly features into the B2B Prospector App micro-frontend while vendor UI libraries changed twice over four years.",
+        constraints:
+          "No feature freeze was permitted; a big-bang rewrite would have halted commercial roadmap delivery and widened regression risk across shared flows.",
+        contribution:
+          "Designed and delivered 25+ reusable wrapper components that insulated feature code from vendor-specific markup, inputs, and styling quirks across both migrations.",
+        decision:
+          "Adopted a strangler-fig adapter layer so squads could migrate route by route while keeping shared state, validation, and design contracts consistent.",
+        tradeoff:
+          "Accepted a thin internal abstraction layer and occasional adapter maintenance in exchange for avoiding third-party vendor lock-in inside business views.",
+        outcome:
+          "Cut post-release UI and styling regressions by ~30% (fewer UI/styling tickets tracked in QA) with zero roadmap downtime.",
+      },
+      {
+        title: "2. Incremental NgModules → Standalone & Angular Signals (~70% Core)",
+        context:
+          "Data-heavy sales intelligence screens suffered from bloated module graphs and excessive change-detection work during rapid user filtering and table updates.",
+        constraints:
+          "Async HTTP, cancellation, and event pipelines across distributed squads relied heavily on RxJS and could not be rewritten wholesale without introducing race bugs.",
+        contribution:
+          "Led the migration of ~70% of core legacy NgModules to Standalone components paired with Angular Signals for synchronous view state while profiling hot views.",
+        decision:
+          "Coexisted intentionally: Angular Signals for synchronous local/derived UI state, RxJS kept for asynchronous streams, HTTP, and race cancellation.",
+        tradeoff:
+          "Maintained dual state idioms during the transition so teams got measurable rendering wins immediately instead of stalling on ideological purity.",
+        outcome:
+          "Reduced page-level rendering overhead by ~25% and change-detection cycles by ~20% (measured via Chrome and Angular DevTools profiling on data-heavy views).",
+      },
+      {
+        title: "3. Cross-Squad Architecture Reviews & Mentoring (3+ Squads · 150+ PRs/yr)",
+        context:
+          "As the micro-frontend codebase scaled across multiple squads, inconsistent patterns caused repeat review cycles and preventable regressions.",
+        constraints:
+          "Reviews had to raise engineering bar without slowing down delivery or creating a gatekeeping bottleneck around one person.",
+        contribution:
+          "Mentored 4–5 engineers directly across 3+ cross-functional squads through 150+ architecture-focused PR reviews per year and reusable review checklists.",
+        decision:
+          "Prioritized architectural boundaries, RxJS race safety, and measurable performance checks in review feedback—with concrete patches rather than vague critiques.",
+        tradeoff:
+          "Invested more time upfront in detailed mentoring notes and pairing to eliminate recurring defects rather than patching symptoms post-merge.",
+        outcome:
+          "Reduced recurring PR review rework by ~30% (fewer follow-up revision rounds across squads).",
+      },
+    ],
     problem:
       "High-velocity B2B sales intelligence views suffered from heavy change-detection cycles, inconsistent vendor UI primitives across squads, and costly recurring PR rework during rapid growth.",
     architecture:

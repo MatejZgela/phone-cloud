@@ -50,6 +50,11 @@ describe("Cloudflare Edge Failover Worker", () => {
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("x-phone-cloud-origin"), "edge-failover");
     assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.match(res.headers.get("content-security-policy") || "", /default-src 'self'/);
+    assert.equal(res.headers.get("x-frame-options"), "DENY");
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.match(res.headers.get("strict-transport-security") || "", /max-age=31536000/);
+    assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
     assert.equal(seenUrls[1], "https://mirror.example.dev/?ref=linkedin");
     const html = await res.text();
     assert.match(html, /<meta name="phone-cloud-failover" content="true" \/>/);

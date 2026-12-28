@@ -58,8 +58,10 @@ export async function pingDesk(
   const sanitized: PingDeskRequest = {
     sender: payload.sender?.trim().slice(0, SENDER_MAX_LENGTH) || undefined,
     note: payload.note?.trim().slice(0, NOTE_MAX_LENGTH) || undefined,
-    pingId: payload.pingId?.trim() || undefined,
+    traceId: payload.traceId?.trim() || undefined,
     intent: payload.intent === "hiring" ? "hiring" : undefined,
+    lens: payload.lens?.trim().slice(0, 32) || undefined,
+    briefCode: payload.briefCode?.trim().slice(0, 40) || undefined,
   };
 
   let response: Response;

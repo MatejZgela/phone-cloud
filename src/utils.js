@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import net from "node:net";
 
 export const ALLOWED_EVENTS = new Set([
   "cv_download",
@@ -169,6 +170,143 @@ export function getClientIp(req) {
   const cfIp = req.get("cf-connecting-ip");
   const first = typeof cfIp === "string" ? cfIp.split(",")[0]?.trim() : "";
   return first || req.ip || req.socket?.remoteAddress || "unknown";
+}
+
+function expandIpv6Groups(ipv6) {
+  let addr = ipv6.toLowerCase();
+  // Handle embedded IPv4 tail (e.g. ::ffff:192.0.2.1 or 2001:db8::192.0.2.1)
+  const lastColon = addr.lastIndexOf(":");
+  const tail = lastColon >= 0 ? addr.slice(lastColon + 1) : "";
+  if (net.isIP(tail) === 4) {
+    const octets = tail.split(".").map((n) => Number(n));
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    addr = `${addr.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+
+  const halves = addr.split("::");
+  if (halves.length > 2) return null;
+
+  const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
+  const right =
+    halves.length === 2 && halves[1]
+      ? halves[1].split(":").filter(Boolean)
+      : [];
+
+  let groups;
+  if (halves.length === 2) {
+    const missing = 8 - left.length - right.length;
+    if (missing < 0) return null;
+    groups = [...left, ...Array(missing).fill("0"), ...right];
+  } else {
+    if (left.length !== 8) return null;
+    groups = left;
+  }
+
+  const parsed = groups.map((g) => Number.parseInt(g, 16));
+  if (parsed.length !== 8 || parsed.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffff)) {
+    return null;
+  }
+  return parsed;
+}
+
+export function normalizeRateLimitIp(rawIp) {
+  if (typeof rawIp !== "string") return "unknown";
+  let ip = rawIp.trim();
+  if (!ip) return "unknown";
+
+  // Strip IPv6 zone ID (e.g. fe80::1%eth0)
+  const zoneIdx = ip.indexOf("%");
+  if (zoneIdx >= 0) {
+    ip = ip.slice(0, zoneIdx);
+  }
+
+  // Strip IPv4-mapped IPv6 prefix (::ffff:1.2.3.4)
+  if (/^::ffff:/i.test(ip)) {
+    const mapped = ip.slice(7);
+    if (net.isIP(mapped) === 4) return mapped;
+  }
+
+  const family = net.isIP(ip);
+  if (family === 4) return ip;
+  if (family === 6) {
+    const groups = expandIpv6Groups(ip);
+    if (!groups) return "unknown";
+    // Also handle hex-form IPv4-mapped IPv6 (0:0:0:0:0:ffff:xxxx:xxxx)
+    if (
+      groups[0] === 0 &&
+      groups[1] === 0 &&
+      groups[2] === 0 &&
+      groups[3] === 0 &&
+      groups[4] === 0 &&
+      groups[5] === 0xffff
+    ) {
+      const a = (groups[6] >> 8) & 0xff;
+      const b = groups[6] & 0xff;
+      const c = (groups[7] >> 8) & 0xff;
+      const d = groups[7] & 0xff;
+      return `${a}.${b}.${c}.${d}`;
+    }
+    const prefix = groups
+      .slice(0, 4)
+      .map((g) => g.toString(16))
+      .join(":");
+    return `${prefix}::/64`;
+  }
+
+  return "unknown";
+}
+
+function isLocalhostName(host) {
+  const cleaned = String(host || "")
+    .split(":")[0]
+    .trim()
+    .toLowerCase();
+  return cleaned === "localhost" || cleaned === "127.0.0.1" || cleaned === "[::1]";
+}
+
+export function isAllowedPingOrigin(req, canonicalHost) {
+  const secFetchSite = String(req.get("sec-fetch-site") || "")
+    .trim()
+    .toLowerCase();
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+
+  const origin = String(req.get("origin") || "").trim();
+  if (!origin) {
+    return true;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return false;
+  }
+
+  const reqHost = String(req.get("host") || "").trim().toLowerCase();
+  if (reqHost && parsed.host.toLowerCase() === reqHost) {
+    return true;
+  }
+
+  const canonical = String(canonicalHost || "").trim().toLowerCase();
+  if (
+    canonical &&
+    parsed.protocol === "https:" &&
+    parsed.hostname.toLowerCase() === canonical
+  ) {
+    return true;
+  }
+
+  if (isLocalhostName(parsed.hostname) && isLocalhostName(reqHost)) {
+    return true;
+  }
+
+  return false;
 }
 
 export function canonicalizeJson(value) {

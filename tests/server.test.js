@@ -471,13 +471,14 @@ describe("Phone Cloud Backend", () => {
         method: "POST",
         url: "/api/ping-desk",
         headers: { "Content-Type": "application/json" },
-        body: { sender: "Staff Eng", note: "Testing trace", pingId: "trace123456" },
+        body: { sender: "Staff Eng", note: "Testing trace", traceId: "trace123456" },
       });
 
       assert.equal(pingRes.status, 200);
       const body = pingRes.json();
       assert.equal(body.ok, true);
-      assert.equal(body.pingId, "trace123456");
+      assert.match(body.pingId, /^[0-9a-f]{16}$/);
+      assert.equal(body.trace[0].traceId, "trace123456");
       assert.equal(body.telegramSent, true);
       assert.deepEqual(
         body.trace.map((step) => step.stage),
@@ -533,9 +534,10 @@ describe("Phone Cloud Backend", () => {
         method: "POST",
         url: "/api/ping-desk",
         headers: { "Content-Type": "application/json" },
-        body: { sender: "Recruiter", pingId: "ackping001" },
+        body: { sender: "Recruiter" },
       });
       assert.equal(pingRes.status, 200);
+      const serverPingId = pingRes.json().pingId;
 
       // Unauthorized callback_query should be ignored
       const unauthResult = await ackCtx.handleTelegramUpdate({
@@ -543,7 +545,7 @@ describe("Phone Cloud Backend", () => {
           id: "cq-bad",
           from: { id: "999999" },
           message: { chat: { id: "chat-123" }, message_id: 4242 },
-          data: "ack:ackping001:wave",
+          data: `ack:${serverPingId}:wave`,
         },
       });
       assert.equal(unauthResult.handled, false);
@@ -555,7 +557,7 @@ describe("Phone Cloud Backend", () => {
           id: "cq-good",
           from: { id: "chat-123" },
           message: { chat: { id: "chat-123" }, message_id: 4242 },
-          data: "ack:ackping001:wave",
+          data: `ack:${serverPingId}:wave`,
         },
       });
       assert.equal(presetResult.handled, true);
@@ -564,7 +566,7 @@ describe("Phone Cloud Backend", () => {
 
       const rowAfterPreset = ackCtx.db
         .prepare("SELECT acked_at, ack_reply FROM pings WHERE ping_id = ?")
-        .get("ackping001");
+        .get(serverPingId);
       assert.ok(rowAfterPreset.acked_at);
       assert.match(rowAfterPreset.ack_reply, /waved back from Pula/i);
 
@@ -582,7 +584,7 @@ describe("Phone Cloud Backend", () => {
 
       const rowAfterCustom = ackCtx.db
         .prepare("SELECT ack_reply FROM pings WHERE ping_id = ?")
-        .get("ackping001");
+        .get(serverPingId);
       assert.equal(rowAfterCustom.ack_reply, "Saw your note, jumping on a call soon!");
 
       const allSse = sseChunks.join("");
@@ -1092,7 +1094,6 @@ describe("Phone Cloud Backend", () => {
         body: {
           sender: "Secret Recruiter",
           note: "Confidential phone",
-          pingId: "signedping1",
           intent: "hiring",
         },
       });
@@ -1109,7 +1110,7 @@ describe("Phone Cloud Backend", () => {
           id: "cq-book",
           from: { id: "chat-123" },
           message: { chat: { id: "chat-123" }, message_id: 9001 },
-          data: "ack:signedping1:book",
+          data: `ack:${body.pingId}:book`,
         },
       });
       assert.equal(bookRes.handled, true);
@@ -1359,5 +1360,188 @@ describe("Phone Cloud Backend", () => {
     assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM pings").get().c, 0);
     assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM visits").get().c, 0);
     assert.equal(ctx.db.prepare("SELECT COUNT(*) AS c FROM events").get().c, 0);
+  });
+
+  it("rejects non-JSON and cross-origin POST /api/ping-desk requests without actuating the camera", async () => {
+    const formRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/ping-desk",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "sender=Attacker&note=CSRF",
+    });
+    assert.equal(formRes.status, 415);
+
+    const textRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/ping-desk",
+      headers: { "Content-Type": "text/plain" },
+      body: "hello",
+    });
+    assert.equal(textRes.status, 415);
+
+    const evilOriginRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/ping-desk",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+      },
+      body: { sender: "Evil" },
+    });
+    assert.equal(evilOriginRes.status, 403);
+
+    const crossSiteRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/ping-desk",
+      headers: {
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "cross-site",
+      },
+      body: { sender: "Cross" },
+    });
+    assert.equal(crossSiteRes.status, 403);
+    assert.equal(ctx.getCameraCalls(), 0);
+
+    const sameOriginRes = await inject(ctx.app, {
+      method: "POST",
+      url: "/api/ping-desk",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://matejzgela.from.hr",
+        "Sec-Fetch-Site": "same-origin",
+      },
+      body: { sender: "Legit" },
+    });
+    assert.equal(sameOriginRes.status, 200);
+    assert.equal(ctx.getCameraCalls(), 1);
+  });
+
+  it("keys IPv6 rate limits by /64 subnet so address rotation cannot bypass the limit", async () => {
+    const fastCtx = setupTestApp({ cooldownMs: 1 });
+    try {
+      const wait = () => new Promise((r) => setTimeout(r, 10));
+
+      const r1 = await inject(fastCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "2001:db8:abcd:1234::1",
+        },
+        body: { sender: "V6-1" },
+      });
+      assert.equal(r1.status, 200);
+      await wait();
+
+      const r2 = await inject(fastCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "2001:db8:abcd:1234::2",
+        },
+        body: { sender: "V6-2" },
+      });
+      assert.equal(r2.status, 200);
+      await wait();
+
+      const r3 = await inject(fastCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "2001:db8:abcd:1234::99",
+        },
+        body: { sender: "V6-3" },
+      });
+      assert.equal(r3.status, 429);
+      assert.equal(r3.json().retryAfterSec, undefined);
+      assert.equal(fastCtx.getCameraCalls(), 2);
+    } finally {
+      fastCtx.stop();
+    }
+  });
+
+  it("enforces the global dailyPingCap without setting retryAfterSec", async () => {
+    const capCtx = setupTestApp({
+      cooldownMs: 1,
+      pingMaxPerWindow: 10,
+      dailyPingCap: 2,
+    });
+    try {
+      const wait = () => new Promise((r) => setTimeout(r, 10));
+
+      const p1 = await inject(capCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "cf-connecting-ip": "198.51.100.1" },
+        body: { sender: "A" },
+      });
+      assert.equal(p1.status, 200);
+      await wait();
+
+      const p2 = await inject(capCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "cf-connecting-ip": "198.51.100.2" },
+        body: { sender: "B" },
+      });
+      assert.equal(p2.status, 200);
+      await wait();
+
+      const p3 = await inject(capCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "cf-connecting-ip": "198.51.100.3" },
+        body: { sender: "C" },
+      });
+      assert.equal(p3.status, 429);
+      const body = p3.json();
+      assert.equal(body.dailyCapReached, true);
+      assert.equal(body.retryAfterSec, undefined);
+      assert.equal(capCtx.getCameraCalls(), 2);
+    } finally {
+      capCtx.stop();
+    }
+  });
+
+  it("always generates unique pingIds server-side and keeps traceId out of the signed receipt", async () => {
+    const idCtx = setupTestApp({ cooldownMs: 1 });
+    try {
+      const r1 = await inject(idCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "cf-connecting-ip": "203.0.113.1" },
+        body: {
+          sender: "Tester",
+          pingId: "evil-custom-id",
+          traceId: "client-trace-abc",
+        },
+      });
+      assert.equal(r1.status, 200);
+      const b1 = r1.json();
+      assert.match(b1.pingId, /^[0-9a-f]{16}$/);
+      assert.notEqual(b1.pingId, "evil-custom-id");
+      assert.ok(!b1.receiptJson.includes("evil-custom-id"));
+      assert.ok(!b1.receiptJson.includes("client-trace-abc"));
+      assert.equal(b1.trace[0].traceId, "client-trace-abc");
+      assert.equal(b1.trace[0].pingId, b1.pingId);
+
+      await new Promise((r) => setTimeout(r, 10));
+
+      const r2 = await inject(idCtx.app, {
+        method: "POST",
+        url: "/api/ping-desk",
+        headers: { "Content-Type": "application/json", "cf-connecting-ip": "203.0.113.2" },
+        body: {
+          sender: "Tester 2",
+          pingId: "evil-custom-id",
+        },
+      });
+      assert.equal(r2.status, 200);
+      assert.notEqual(r2.json().pingId, b1.pingId);
+    } finally {
+      idCtx.stop();
+    }
   });
 });

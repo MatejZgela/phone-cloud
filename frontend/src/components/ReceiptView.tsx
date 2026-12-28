@@ -199,7 +199,7 @@ export function ReceiptView({ pingId }: ReceiptViewProps) {
 
         {loading ? (
           <p className="py-10 text-center font-mono text-xs text-[var(--text-muted)]">
-            Fetching hardware proof from Xiaomi Mi 9T…
+            Fetching signed actuation log from Xiaomi Mi 9T…
           </p>
         ) : error ? (
           <div className="py-8 text-center space-y-3">
@@ -309,7 +309,7 @@ export function ReceiptView({ pingId }: ReceiptViewProps) {
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] hover:border-emerald-500/45"
               >
                 {copiedLink ? <CheckIcon className="h-3.5 w-3.5 text-emerald-400" /> : <CopyIcon className="h-3.5 w-3.5" />}
-                <span>{copiedLink ? "Proof Link Copied" : "Copy Proof Link"}</span>
+                <span>{copiedLink ? "Receipt Link Copied" : "Copy Receipt Link"}</span>
               </button>
               <button
                 type="button"

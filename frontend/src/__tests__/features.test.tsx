@@ -84,7 +84,7 @@ describe("Upgraded Portfolio Features", () => {
       return new Response(
         JSON.stringify({
           ok: true,
-          pingId: capturedBody.pingId,
+          pingId: "serverfeat000001",
           message: "Camera raised on Matej’s desk in Pula!",
           entryHash: "abcdef1234567890",
         }),
@@ -103,9 +103,12 @@ describe("Upgraded Portfolio Features", () => {
 
     await waitFor(() => {
       expect(capturedBody.intent).toBe("hiring");
+      expect(capturedBody.pingId).toBeUndefined();
+      expect(typeof capturedBody.traceId).toBe("string");
     });
 
     const activePingId = useTelemetryStore.getState().activePingId!;
+    expect(activePingId).toBe("serverfeat000001");
     useTelemetryStore.getState().applyPingAck({
       pingId: activePingId,
       kind: "preset",

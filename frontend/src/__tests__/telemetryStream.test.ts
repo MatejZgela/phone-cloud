@@ -157,10 +157,11 @@ describe("telemetryStream", () => {
     const instance = MockEventSource.instances[0];
     expect(instance).toBeDefined();
 
-    useTelemetryStore.getState().beginPingTrace("ping-active-1");
+    useTelemetryStore.getState().beginPingTrace("trace-active-1");
 
     instance?.emitNamedEvent("ping_trace", {
       pingId: "ping-other-99",
+      traceId: "trace-other-99",
       stage: "MOTOR_UP",
       detail: "Should be ignored",
       status: "ok",
@@ -186,11 +187,13 @@ describe("telemetryStream", () => {
 
     instance?.emitNamedEvent("ping_trace", {
       pingId: "ping-active-1",
+      traceId: "trace-active-1",
       stage: "MOTOR_UP",
       detail: "Front camera active",
       status: "ok",
       elapsedMs: 185,
     });
+    expect(useTelemetryStore.getState().activePingId).toBe("ping-active-1");
     expect(useTelemetryStore.getState().pingTrace).toHaveLength(1);
     expect(useTelemetryStore.getState().pingTrace[0]?.stage).toBe("MOTOR_UP");
 

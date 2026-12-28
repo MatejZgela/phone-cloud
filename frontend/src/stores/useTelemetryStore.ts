@@ -106,6 +106,7 @@ interface TelemetryState {
   ipPingsLimit: number | null;
   ipPingsRemaining: number | null;
   ipRateLimitResetSec: number;
+  activeTraceId: string | null;
   activePingId: string | null;
   hardwareCameraPhase: HardwareActuatorPhase;
   pingTrace: PingTraceEvent[];
@@ -145,9 +146,9 @@ interface TelemetryState {
   tickCooldown: () => void;
   applyPingQuota: (quota: PingQuota) => void;
   setIpRateLimitMessage: (message: string | null, resetSec?: number) => void;
-  beginPingTrace: (pingId: string) => void;
+  beginPingTrace: (traceId: string) => void;
   appendPingTrace: (event: PingTraceEvent) => void;
-  reconcilePingTrace: (pingId: string, events: PingTraceEvent[]) => void;
+  reconcilePingTrace: (serverPingId: string, events: PingTraceEvent[]) => void;
   applyPingAck: (event: PingAckEvent) => void;
   dismissPingAck: () => void;
   reopenPingAck: () => void;
@@ -202,6 +203,7 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
   ipPingsLimit: null,
   ipPingsRemaining: null,
   ipRateLimitResetSec: 0,
+  activeTraceId: null,
   activePingId: null,
   hardwareCameraPhase: "idle",
   pingTrace: [],
@@ -431,9 +433,10 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
         : state.eventLog,
     })),
 
-  beginPingTrace: (pingId) =>
+  beginPingTrace: (traceId) =>
     set((state) => ({
-      activePingId: pingId,
+      activeTraceId: traceId,
+      activePingId: null,
       pingTrace: [],
       pingAck: null,
       pingAckDismissed: false,
@@ -455,29 +458,37 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
         `${event.detail} (+${Math.round(event.elapsedMs)}ms)`,
         toneFromTraceStatus(event.status),
       );
-      if (event.pingId !== state.activePingId) {
+      const matchesPing =
+        state.activePingId !== null && event.pingId === state.activePingId;
+      const matchesTrace =
+        state.activeTraceId !== null && event.traceId === state.activeTraceId;
+      if (!matchesPing && !matchesTrace) {
         return {
           hardwareCameraPhase: nextGlobalPhase,
           eventLog: nextLog,
         };
       }
       return {
+        activePingId: event.pingId,
         hardwareCameraPhase: nextGlobalPhase,
         pingTrace: mergeTraceEvent(state.pingTrace, event),
         eventLog: nextLog,
       };
     }),
 
-  reconcilePingTrace: (pingId, events) =>
+  reconcilePingTrace: (serverPingId, events) =>
     set((state) => {
-      if (pingId !== state.activePingId || events.length === 0) return state;
+      if (!serverPingId) return state;
       let merged = state.pingTrace;
       for (const event of events) {
-        if (event.pingId === pingId) {
+        if (event.pingId === serverPingId) {
           merged = mergeTraceEvent(merged, event);
         }
       }
-      return { pingTrace: merged };
+      return {
+        activePingId: serverPingId,
+        pingTrace: merged,
+      };
     }),
 
   applyPingAck: (event) =>
@@ -519,6 +530,7 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
       ipPingsLimit: null,
       ipPingsRemaining: null,
       ipRateLimitResetSec: 0,
+      activeTraceId: null,
       activePingId: null,
       hardwareCameraPhase: "idle",
       pingTrace: [],

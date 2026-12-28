@@ -277,6 +277,39 @@ export function CaseStudiesScreen() {
               </div>
             ) : null}
 
+            {project.deepDive && project.deepDive.length > 0 ? (
+              <details className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2.5 py-2 text-[10px]">
+                <summary className="cursor-pointer select-none font-mono text-[9.5px] font-semibold uppercase tracking-wider text-emerald-400">
+                  Engineering Deep Dive ({project.deepDive.length} initiatives)
+                </summary>
+                <div className="mt-2 space-y-2.5 border-t border-[var(--border-hairline)] pt-2 leading-relaxed">
+                  {project.deepDive.map((item) => (
+                    <div key={item.title} className="space-y-1">
+                      <p className="font-semibold text-[var(--text-primary)]">{item.title}</p>
+                      <p className="text-[var(--text-muted)]">
+                        <strong className="text-[var(--text-secondary)]">Context:</strong>{" "}
+                        {item.context}
+                      </p>
+                      <p className="text-[var(--text-muted)]">
+                        <strong className="text-[var(--text-secondary)]">Constraints:</strong>{" "}
+                        {item.constraints}
+                      </p>
+                      <p className="text-[var(--text-secondary)]">
+                        <strong className="text-[var(--text-primary)]">Ownership:</strong>{" "}
+                        {item.contribution}
+                      </p>
+                      <p className="text-[var(--text-muted)]">
+                        <strong className="text-amber-300">Tradeoff:</strong> {item.tradeoff}
+                      </p>
+                      <p className="text-emerald-300">
+                        <strong>Outcome:</strong> {item.outcome}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ) : null}
+
             {project.repoUrl || project.liveUrl ? (
               <div className="flex flex-wrap gap-2 pt-1">
                 {project.repoUrl ? (
